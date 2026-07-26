@@ -154,11 +154,11 @@ export function Sheet({
           transform: `translate3d(0, ${translate}, 0)`,
           transition: dragging
             ? 'none'
-            : `transform ${exiting ? EXIT_MS : 530}ms ${
+            : `transform ${exiting ? EXIT_MS : 520}ms ${
                 exiting ? 'var(--ease-exit)' : 'var(--ease-sheet)'
               }`,
           animation:
-            entered || exiting ? undefined : 'se-sheet-in 530ms var(--ease-sheet) both',
+            entered || exiting ? undefined : 'se-sheet-in 520ms var(--ease-sheet) both',
         }}
       >
         {/* Zone de préhension : c'est elle qui porte le geste de fermeture. */}
@@ -171,18 +171,34 @@ export function Sheet({
         >
           <div className="mx-auto h-1.5 w-9 rounded-full bg-label-3" />
           {title && (
-            <h2 className="pt-2.5 text-center text-headline font-semibold">{title}</h2>
+            <h2
+              className="animate-lag pt-2.5 text-center text-headline font-semibold"
+              style={{ animationDelay: '110ms' }}
+            >
+              {title}
+            </h2>
           )}
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4">
+        {/*
+          Le contenu et la barre d'action ne montent pas avec la feuille : ils
+          la suivent, à des retards différents. C'est ce décalage qui empêche
+          la feuille de se lire comme un simple panneau qui coulisse.
+        */}
+        <div
+          className="animate-lag min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4"
+          style={{ animationDelay: '150ms' }}
+        >
           {children}
         </div>
 
         {footer && (
           <div
-            className="shrink-0 border-t border-separator px-5 pt-3"
-            style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}
+            className="animate-lag shrink-0 border-t border-separator px-5 pt-3"
+            style={{
+              paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom))',
+              animationDelay: '210ms',
+            }}
           >
             {footer}
           </div>

@@ -40,7 +40,11 @@ export function TabBar() {
       aria-label="Navigation principale"
     >
       <ul className="glass specular pointer-events-auto relative flex rounded-pill p-1.5">
-        {/* Curseur glissant, sous les onglets. */}
+        {/*
+          Curseur glissant. Ressort raide qui dépasse légèrement sa cible,
+          et opacité réglée bien plus vite que la position : les deux
+          propriétés ne progressent pas du même pas.
+        */}
         {activeIndex >= 0 && (
           <li
             aria-hidden="true"
@@ -48,7 +52,7 @@ export function TabBar() {
             style={{
               width: `calc((100% - 0.75rem) / ${TABS.length})`,
               left: `calc(0.375rem + ${activeIndex} * (100% - 0.75rem) / ${TABS.length})`,
-              transition: 'left var(--duration-snappy) var(--ease-snappy)',
+              transition: 'left 420ms var(--ease-press), opacity 160ms var(--ease-out)',
             }}
           />
         )}
@@ -70,14 +74,21 @@ export function TabBar() {
                   active ? 'text-brand' : 'text-label-3',
                 )}
               >
+                {/*
+                  L'icône devance le libellé : elle rebondit tout de suite,
+                  le texte se règle après. Les faire bouger ensemble annule
+                  la sensation de sélection.
+                */}
                 <span className="relative">
                   <Icon
                     className="size-6"
                     strokeWidth={active ? 2.4 : 1.9}
                     aria-hidden="true"
                     style={{
-                      transform: active ? 'scale(1.06)' : 'scale(1)',
-                      transition: 'transform var(--duration-bouncy) var(--ease-bouncy)',
+                      transform: active
+                        ? 'scale(1.08) translateY(-1px)'
+                        : 'scale(1) translateY(0)',
+                      transition: 'transform 520ms var(--ease-bouncy)',
                     }}
                   />
                   {to === '/commandes' && cartCount > 0 && (
@@ -92,8 +103,10 @@ export function TabBar() {
                 <span
                   className="text-micro font-semibold"
                   style={{
-                    opacity: active ? 1 : 0.85,
-                    transition: 'opacity 200ms ease-out',
+                    opacity: active ? 1 : 0.7,
+                    transform: active ? 'translateY(0)' : 'translateY(1px)',
+                    transition:
+                      'opacity 260ms var(--ease-out) 90ms, transform 300ms var(--ease-out) 90ms',
                   }}
                 >
                   {label}

@@ -7,6 +7,7 @@ import { EmptyState } from '@/pages/Home';
 import { useAppStore, useCartCount, useCartSubtotal } from '@/store/useAppStore';
 import { getRestaurant } from '@/data/restaurants';
 import { selection } from '@/lib/haptics';
+import { stagger } from '@/lib/motion';
 import { DELIVERY_STEPS } from '@/lib/time';
 import { formatPickupWindow, formatPrice, pluralize } from '@/lib/format';
 import { cn } from '@/lib/cn';
@@ -96,7 +97,7 @@ export default function Orders() {
               }
               scale={0.985}
               className="animate-rise flex items-center gap-3 rounded-card bg-surface p-3.5 shadow-card"
-              style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
+              style={{ animationDelay: stagger(index) }}
             >
               <span className="grid size-11 shrink-0 place-items-center rounded-[0.9rem] bg-fill text-2xl">
                 {order.emoji}

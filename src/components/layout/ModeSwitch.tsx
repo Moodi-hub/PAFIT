@@ -36,7 +36,9 @@ export function ModeSwitch({ onGlass = false }: { onGlass?: boolean }) {
         )}
         style={{
           left: `calc(0.25rem + ${index} * (50% - 0.25rem))`,
-          transition: 'left var(--duration-snappy) var(--ease-snappy)',
+          // Le curseur part sur un ressort raide ; l'ombre le suit plus
+          // lentement, ce qui lui donne un peu de poids.
+          transition: 'left 380ms var(--ease-press), box-shadow 500ms var(--ease-out)',
           boxShadow: '0 1px 3px rgb(0 0 0 / 0.12)',
         }}
       />

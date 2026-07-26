@@ -11,6 +11,7 @@ import { RESTAURANTS } from '@/data/restaurants';
 import { SURPRISE_BAGS } from '@/data/bags';
 import { useAppStore, useImpact } from '@/store/useAppStore';
 import { selection } from '@/lib/haptics';
+import { stagger } from '@/lib/motion';
 import { isCollectionOpen } from '@/lib/time';
 import { discountPercent, formatCo2, formatPrice, pluralize } from '@/lib/format';
 import { cn } from '@/lib/cn';
@@ -74,8 +75,8 @@ function DeliveryHome() {
               key={restaurant.id}
               to={`/restaurant/${restaurant.id}`}
               scale={0.97}
-              className="animate-rise w-[8.5rem] shrink-0 overflow-hidden rounded-card bg-surface shadow-card"
-              style={{ animationDelay: `${index * 40}ms` }}
+              className="animate-slide-in w-[8.5rem] shrink-0 overflow-hidden rounded-card bg-surface shadow-card"
+              style={{ animationDelay: stagger(index, { step: 46 }) }}
             >
               <Cover
                 emoji={restaurant.emoji}
@@ -269,8 +270,8 @@ function RescueHome() {
                 key={bag.id}
                 to={`/panier-surprise/${bag.id}`}
                 scale={0.97}
-                className="animate-rise w-[10.5rem] shrink-0 overflow-hidden rounded-card bg-surface shadow-card"
-                style={{ animationDelay: `${index * 40}ms` }}
+                className="animate-slide-in w-[10.5rem] shrink-0 overflow-hidden rounded-card bg-surface shadow-card"
+                style={{ animationDelay: stagger(index, { step: 46 }) }}
               >
                 <div className="relative">
                   <Cover

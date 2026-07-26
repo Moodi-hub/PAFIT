@@ -4,6 +4,7 @@ import { Cover } from '@/components/ui/Cover';
 import { PressableLink } from '@/components/motion/Pressable';
 import { useAppStore } from '@/store/useAppStore';
 import { impact } from '@/lib/haptics';
+import { follow, stagger } from '@/lib/motion';
 import { formatDistance, formatRating } from '@/lib/format';
 import { cn } from '@/lib/cn';
 
@@ -26,14 +27,20 @@ export function RestaurantCard({
       to={`/restaurant/${restaurant.id}`}
       scale={0.985}
       className="animate-rise block overflow-hidden rounded-card bg-surface shadow-card"
-      style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
+      style={{ animationDelay: stagger(index) }}
     >
       <div className="relative">
+        {/*
+          L'emoji arrive après sa vignette, et d'un peu plus loin : ce
+          décalage interne donne de la profondeur à la carte au lieu d'un
+          bloc qui monte d'une pièce.
+        */}
         <Cover
           emoji={restaurant.emoji}
           gradient={restaurant.gradient}
           className="h-36 w-full"
-          emojiClassName="text-6xl"
+          emojiClassName="animate-pop text-6xl"
+          emojiStyle={{ animationDelay: follow(index, 130, 45) }}
         />
 
         {restaurant.promo && (
@@ -62,7 +69,10 @@ export function RestaurantCard({
         </button>
       </div>
 
-      <div className="px-3.5 py-3">
+      <div
+        className="animate-lag px-3.5 py-3"
+        style={{ animationDelay: follow(index, 90, 45) }}
+      >
         <div className="flex items-baseline justify-between gap-2">
           <h3 className="min-w-0 truncate text-headline font-semibold">
             {restaurant.name}

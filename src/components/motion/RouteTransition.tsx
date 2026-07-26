@@ -12,11 +12,31 @@ const TAB_ROOTS = new Set(['/', '/recherche', '/carte', '/commandes', '/profil']
 
 type Transition = 'push' | 'pop' | 'tab' | 'none';
 
+/*
+ * Durées et courbes asymétriques. Ce qui arrive prend son temps et
+ * décélère ; ce qui part accélère et s'efface plus vite. Le calque qui
+ * recule suit une courbe encore différente, sinon les deux plans avancent
+ * du même pas et la navigation redevient un simple coulissement.
+ */
 const DURATIONS: Record<Transition, number> = {
-  push: 420,
-  pop: 380,
-  tab: 220,
+  push: 460,
+  pop: 340,
+  tab: 240,
   none: 0,
+};
+
+const ENTER_EASING: Record<Transition, string> = {
+  push: 'var(--ease-out)',
+  pop: 'var(--ease-out)',
+  tab: 'var(--ease-out)',
+  none: 'linear',
+};
+
+const LEAVE_EASING: Record<Transition, string> = {
+  push: 'var(--ease-glide)',
+  pop: 'var(--ease-exit)',
+  tab: 'var(--ease-exit)',
+  none: 'linear',
 };
 
 interface Screen {
@@ -78,6 +98,7 @@ export function RouteTransition() {
           screenKey={leaving.key}
           zIndex={leavingOnTop ? 20 : 0}
           duration={duration}
+          easing={LEAVE_EASING[transition]}
           animation={
             transition === 'push'
               ? 'se-push-out'
@@ -91,13 +112,19 @@ export function RouteTransition() {
         </ScreenLayer>
       )}
 
-      {/* Voile de profondeur, toujours entre les deux écrans. */}
+      {/*
+        Voile de profondeur, toujours entre les deux écrans. Il s'installe
+        plus vite qu'il ne se retire : l'assombrissement doit accompagner le
+        départ, l'éclaircissement doit laisser l'écran revenir seul.
+      */}
       {leaving && sliding && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 z-10 bg-black/20"
           style={{
-            animation: `se-fade ${duration}ms var(--ease-smooth) both`,
+            animation: `se-fade ${
+              transition === 'push' ? duration * 0.7 : duration
+            }ms var(--ease-out) both`,
             animationDirection: transition === 'pop' ? 'reverse' : 'normal',
           }}
         />
@@ -108,6 +135,7 @@ export function RouteTransition() {
         screenKey={current.key}
         zIndex={leavingOnTop ? 0 : 20}
         duration={duration}
+        easing={ENTER_EASING[transition]}
         animation={
           transition === 'push'
             ? 'se-push-in'
@@ -128,6 +156,7 @@ function ScreenLayer({
   screenKey,
   animation,
   duration,
+  easing,
   zIndex,
   children,
   inert = false,
@@ -135,6 +164,7 @@ function ScreenLayer({
   screenKey: string;
   animation: string | null;
   duration: number;
+  easing: string;
   zIndex: number;
   children: ReactNode;
   inert?: boolean;
@@ -160,9 +190,8 @@ function ScreenLayer({
       className="absolute inset-0 overflow-y-auto overscroll-contain bg-canvas"
       style={{
         zIndex,
-        animation: animation
-          ? `${animation} ${duration}ms var(--ease-smooth) both`
-          : undefined,
+        transformOrigin: 'center left',
+        animation: animation ? `${animation} ${duration}ms ${easing} both` : undefined,
       }}
     >
       {children}

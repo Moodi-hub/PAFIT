@@ -59,7 +59,8 @@ export function ActiveOrderBanner() {
                   className="block h-full rounded-pill bg-on-brand"
                   style={{
                     width: `${progress * 100}%`,
-                    transition: 'width 1s linear',
+                    // Lissage entre deux relevés, sans à-coups visibles.
+                    transition: 'width 1200ms var(--ease-glide)',
                   }}
                 />
               </span>

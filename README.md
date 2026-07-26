@@ -24,13 +24,28 @@ Réservé à ce qui surplombe du contenu : barre d'onglets, barres de navigation
 boutons flottants. Les feuilles modales, elles, sont opaques : la lisibilité
 prime.
 
-**Mouvement.** Les courbes sont des ressorts amortis réels (masse, raideur,
-amortissement) échantillonnés en `linear()` CSS, pas des béziers approchés —
-voir `--ease-smooth`, `--ease-snappy`, `--ease-bouncy`, `--ease-sheet`. Elles
-pilotent : la poussée et le retrait d'écran avec parallaxe et voile de
-profondeur, la feuille modale glissable au doigt, le curseur de la barre
-d'onglets, l'enfoncement de chaque élément tactile, l'entrée décalée des
-cartes.
+**Mouvement.** Un mouvement paraît mécanique quand tout partage la même courbe,
+la même durée et le même départ. Le système est donc construit sur trois
+écarts délibérés.
+
+*Des courbes par rôle.* Ce qui doit avoir de la matière suit un ressort amorti
+réel (masse, raideur, amortissement) échantillonné en `linear()` CSS :
+`--ease-press` pour le relâchement d'un appui, `--ease-entrance` pour une
+arrivée, `--ease-bouncy` pour une apparition marquée, `--ease-sheet` pour une
+feuille. Ce qui doit rester sobre suit des béziers : `--ease-out` décélère,
+`--ease-exit` accélère, `--ease-glide` lisse les valeurs continues — position
+d'un livreur, barre de progression — qui, en `linear`, se lisent comme un
+sprite qui coulisse.
+
+*Des durées inégales.* Ce qui arrive prend son temps, ce qui part s'efface plus
+vite (`--duration-screen-in` 460 ms contre `--duration-sheet-out` 260 ms), et
+les micro-retours sont presque instantanés (180 ms).
+
+*Des départs décalés.* À l'intérieur d'une animation, l'opacité se règle dans
+la première moitié pendant que la géométrie continue. À l'intérieur d'une
+carte, la vignette arrive, puis le texte, puis l'emoji et la remise. Entre
+cartes, les retards se resserrent géométriquement (`lib/motion.ts`) au lieu de
+suivre un métronome : 0, 58, 100, 130, 152 ms.
 
 **Haptique.** `src/lib/haptics.ts` expose `impact`, `selection` et `notify`.
 Sur Android, des motifs distincts via l'API Vibration. Sur Safari iOS, qui ne

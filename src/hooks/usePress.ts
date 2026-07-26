@@ -47,10 +47,14 @@ export function usePress({
 
   const style: CSSProperties = {
     transform: pressed ? `scale(${scale})` : undefined,
-    // Descente immédiate, remontée sur ressort : deux courbes distinctes.
+    // L'opacité suit l'appui de plus près que l'échelle : deux propriétés,
+    // deux durées. C'est ce petit écart qui rend le contact « matériel ».
+    opacity: pressed ? 0.92 : undefined,
+    // Descente sèche et immédiate, remontée sur ressort raide qui dépasse
+    // légèrement la position d'origine avant de s'y poser.
     transition: pressed
-      ? 'transform 110ms cubic-bezier(0.2, 0, 0.4, 1)'
-      : 'transform var(--duration-snappy) var(--ease-snappy)',
+      ? 'transform 90ms cubic-bezier(0.3, 0, 0.6, 1), opacity 70ms linear'
+      : 'transform 400ms var(--ease-press), opacity 240ms var(--ease-out)',
   };
 
   return {

@@ -4,6 +4,7 @@ import { Cover } from '@/components/ui/Cover';
 import { PressableLink } from '@/components/motion/Pressable';
 import { useAppStore, useBagStock } from '@/store/useAppStore';
 import { impact } from '@/lib/haptics';
+import { follow, stagger } from '@/lib/motion';
 import { isCollectionOpen } from '@/lib/time';
 import {
   discountPercent,
@@ -36,17 +37,23 @@ export function BagCard({ bag, index = 0 }: { bag: SurpriseBag; index?: number }
         'animate-rise block overflow-hidden rounded-card bg-surface shadow-card',
         soldOut && 'opacity-55',
       )}
-      style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
+      style={{ animationDelay: stagger(index) }}
     >
       <div className="relative">
         <Cover
           emoji={bag.emoji}
           gradient={bag.gradient}
           className="h-32 w-full"
-          emojiClassName="text-[3.25rem]"
+          emojiClassName="animate-pop text-[3.25rem]"
+          emojiStyle={{ animationDelay: follow(index, 130, 45) }}
         />
 
-        <span className="absolute left-2.5 top-2.5 rounded-pill bg-brand px-2.5 py-1 text-caption font-bold text-on-brand">
+        {/* La remise se pose après la vignette : c'est l'argument, il doit
+            arriver en dernier pour attraper l'œil. */}
+        <span
+          className="animate-pop absolute left-2.5 top-2.5 rounded-pill bg-brand px-2.5 py-1 text-caption font-bold text-on-brand"
+          style={{ animationDelay: follow(index, 200, 45) }}
+        >
           −{discountPercent(bag.priceCents, bag.originalValueCents)} %
         </span>
 
@@ -86,7 +93,10 @@ export function BagCard({ bag, index = 0 }: { bag: SurpriseBag; index?: number }
         )}
       </div>
 
-      <div className="px-3.5 py-3">
+      <div
+        className="animate-lag px-3.5 py-3"
+        style={{ animationDelay: follow(index, 90, 45) }}
+      >
         <div className="flex items-baseline justify-between gap-2">
           <h3 className="min-w-0 truncate text-headline font-semibold">{bag.storeName}</h3>
           <span className="flex shrink-0 items-center gap-0.5 text-subhead font-semibold">

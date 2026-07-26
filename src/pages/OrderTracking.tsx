@@ -93,16 +93,22 @@ export default function OrderTracking() {
           </span>
         </Pin>
 
+        {/*
+          Le livreur : deux mouvements superposés. La progression le long du
+          trajet, lissée entre deux relevés — en `linear`, chaque relevé se
+          voit et il glisse comme un sprite. Et par-dessus, un balancement
+          continu, indépendant, qui ne s'arrête jamais tout à fait.
+        */}
         {!delivered && (
           <div
             className="absolute -translate-x-1/2 -translate-y-1/2"
             style={{
               left: `${courier.x}%`,
               top: `${courier.y}%`,
-              transition: 'left 500ms linear, top 500ms linear',
+              transition: 'left 900ms var(--ease-glide), top 900ms var(--ease-glide)',
             }}
           >
-            <span className="grid size-11 place-items-center rounded-pill bg-surface shadow-lift ring-2 ring-brand">
+            <span className="animate-bob grid size-11 place-items-center rounded-pill bg-surface shadow-lift ring-2 ring-brand">
               <Bike className="size-5 text-brand" strokeWidth={2.2} />
             </span>
           </div>
@@ -132,7 +138,12 @@ export default function OrderTracking() {
             <div className="mt-3 h-1.5 overflow-hidden rounded-pill bg-fill">
               <div
                 className="h-full rounded-pill bg-brand"
-                style={{ width: `${progress * 100}%`, transition: 'width 500ms linear' }}
+                style={{
+                  width: `${progress * 100}%`,
+                  // Lissage entre deux relevés d'horloge, sans donner
+                  // l'impression que la barre accélère ou ralentit.
+                  transition: 'width 700ms var(--ease-glide)',
+                }}
               />
             </div>
           </>
@@ -150,23 +161,35 @@ export default function OrderTracking() {
             return (
               <li key={step.key} className="flex gap-3.5">
                 <div className="flex flex-col items-center">
+                  {/*
+                    La pastille se remplit avant le trait qui la relie à la
+                    suivante : l'étape est franchie, puis le chemin se trace.
+                  */}
                   <span
                     className={cn(
                       'grid size-[1.35rem] shrink-0 place-items-center rounded-pill border-2',
-                      'transition-colors duration-300',
                       done ? 'border-brand bg-brand' : 'border-separator bg-surface',
                     )}
+                    style={{ transition: 'background-color 280ms var(--ease-out), border-color 280ms var(--ease-out)' }}
                   >
-                    {done && <Check className="size-3 text-on-brand" strokeWidth={3.2} />}
+                    {done && (
+                      <Check
+                        className="animate-pop size-3 text-on-brand"
+                        strokeWidth={3.2}
+                      />
+                    )}
                   </span>
                   {!last && (
                     <span
                       className={cn(
-                        'w-0.5 flex-1 transition-colors duration-500',
+                        'w-0.5 flex-1',
                         progress >= DELIVERY_STEPS[index + 1].at
                           ? 'bg-brand'
                           : 'bg-separator',
                       )}
+                      style={{
+                        transition: 'background-color 520ms var(--ease-glide) 180ms',
+                      }}
                     />
                   )}
                 </div>
