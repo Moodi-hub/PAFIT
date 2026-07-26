@@ -1,0 +1,147 @@
+@import 'tailwindcss';
+
+/* ------------------------------------------------------------------
+   Charte SaveEats — extraite du logo :
+   vert dominant, jaune du sac / du mot « Eats », blanc.
+------------------------------------------------------------------- */
+@theme {
+  /*
+   * Aucune police distante : l'app fonctionne hors ligne et sans requête tierce.
+   * « Nunito » / « Quicksand » sont utilisées si elles sont installées sur la
+   * machine, sinon on retombe sur la pile système, arrondie et lisible.
+   */
+  --font-sans:
+    'Nunito', 'Quicksand', 'Avenir Next', 'Segoe UI Variable Display', ui-rounded,
+    system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  --color-brand-50: #eefbe9;
+  --color-brand-100: #d7f5cc;
+  --color-brand-200: #b1e99f;
+  --color-brand-300: #85da70;
+  --color-brand-400: #5cc24a;
+  --color-brand-500: #3cac38;
+  --color-brand-600: #2a8c2a;
+  --color-brand-700: #226e22;
+  --color-brand-800: #1c561e;
+  --color-brand-900: #17471b;
+
+  --color-gold-50: #fffaeb;
+  --color-gold-100: #fff2c6;
+  --color-gold-200: #ffe488;
+  --color-gold-300: #ffd12e;
+  --color-gold-400: #f7bd18;
+  --color-gold-500: #e09c0b;
+  --color-gold-600: #b8760c;
+
+  --color-ink-50: #f7f8f7;
+  --color-ink-100: #eef0ee;
+  --color-ink-200: #dcdfdb;
+  --color-ink-400: #8d938c;
+  --color-ink-500: #6b716a;
+  --color-ink-700: #3a403a;
+  --color-ink-900: #14201a;
+
+  --radius-card: 1.25rem;
+
+  --shadow-card: 0 1px 2px rgb(20 32 26 / 0.06), 0 8px 24px -12px rgb(20 32 26 / 0.18);
+  --shadow-float: 0 8px 32px -8px rgb(20 32 26 / 0.28);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-ink-50 text-ink-900 font-sans antialiased;
+  }
+
+  /* Masque la scrollbar des carrousels horizontaux sans bloquer le scroll. */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  button {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@layer components {
+  /*
+   * Le shell « téléphone » : plein écran sur mobile, encadré sur desktop.
+   * La hauteur est *définie* (et non un simple `min-height`) pour que les
+   * écrans qui remplissent la zone de défilement — la carte, notamment —
+   * puissent résoudre leur `height: 100%`.
+   */
+  .app-shell {
+    @apply mx-auto flex h-dvh w-full max-w-[480px] flex-col overflow-hidden bg-white;
+    @apply sm:h-[900px] sm:max-h-[92dvh] sm:rounded-[2.25rem] sm:shadow-float;
+  }
+
+  .safe-bottom {
+    padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+  }
+}
+
+@utility scroll-shadow {
+  background:
+    linear-gradient(white 30%, rgb(255 255 255 / 0)) center top / 100% 24px no-repeat,
+    linear-gradient(rgb(20 32 26 / 0.06), rgb(255 255 255 / 0)) center top / 100% 6px no-repeat;
+  background-attachment: local, scroll;
+}
+
+@keyframes se-slide-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes se-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes se-pop {
+  0% {
+    transform: scale(0.8);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-slide-up {
+  animation: se-slide-up 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.animate-fade-in {
+  animation: se-fade-in 0.2s ease-out;
+}
+
+.animate-pop {
+  animation: se-pop 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-slide-up,
+  .animate-fade-in,
+  .animate-pop {
+    animation: none;
+  }
+}
