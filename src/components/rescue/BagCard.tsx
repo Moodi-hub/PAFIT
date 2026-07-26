@@ -1,8 +1,10 @@
-import { Link } from 'react-router-dom';
-import { Clock, Heart, MapPin, Star } from 'lucide-react';
+import { Heart, Star } from 'lucide-react';
 import type { SurpriseBag } from '@/types';
 import { Cover } from '@/components/ui/Cover';
-import { Badge } from '@/components/ui/Badge';
+import { PressableLink } from '@/components/motion/Pressable';
+import { useAppStore, useBagStock } from '@/store/useAppStore';
+import { impact } from '@/lib/haptics';
+import { isCollectionOpen } from '@/lib/time';
 import {
   discountPercent,
   formatDistance,
@@ -11,101 +13,109 @@ import {
   formatRating,
   pluralize,
 } from '@/lib/format';
-import { isCollectionOpen, isLastChance } from '@/lib/time';
-import { useAppStore, useBagStock } from '@/store/useAppStore';
 import { cn } from '@/lib/cn';
 
-export function BagCard({ bag }: { bag: SurpriseBag }) {
+/**
+ * Vignette de panier surprise. La remise et le stock sont posés sur l'image,
+ * le prix barré/nouveau prix ferme la carte : c'est la seule hiérarchie qui
+ * compte pour décider.
+ */
+export function BagCard({ bag, index = 0 }: { bag: SurpriseBag; index?: number }) {
   const stock = useBagStock(bag.id, bag.quantityLeft);
   const isFavorite = useAppStore((s) => s.favoriteBagIds.includes(bag.id));
   const toggleFavorite = useAppStore((s) => s.toggleFavoriteBag);
 
   const soldOut = stock <= 0;
   const openNow = isCollectionOpen(bag);
-  const lastChance = isLastChance(bag);
 
   return (
-    <Link
+    <PressableLink
       to={`/panier-surprise/${bag.id}`}
+      scale={0.985}
       className={cn(
-        'block overflow-hidden rounded-card bg-white shadow-card transition-transform active:scale-[0.99]',
-        soldOut && 'opacity-60',
+        'animate-rise block overflow-hidden rounded-card bg-surface shadow-card',
+        soldOut && 'opacity-55',
       )}
+      style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
     >
       <div className="relative">
         <Cover
           emoji={bag.emoji}
           gradient={bag.gradient}
-          className="h-28 w-full"
-          emojiClassName="text-5xl"
+          className="h-32 w-full"
+          emojiClassName="text-[3.25rem]"
         />
 
-        <span className="absolute left-2 top-2 rounded-lg bg-brand-600 px-2 py-1 text-xs font-black text-white">
-          -{discountPercent(bag.priceCents, bag.originalValueCents)} %
+        <span className="absolute left-2.5 top-2.5 rounded-pill bg-brand px-2.5 py-1 text-caption font-bold text-on-brand">
+          −{discountPercent(bag.priceCents, bag.originalValueCents)} %
         </span>
 
         <button
           type="button"
           aria-label={isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
           aria-pressed={isFavorite}
-          onClick={(e) => {
-            e.preventDefault();
+          onClick={(event) => {
+            event.preventDefault();
+            impact(isFavorite ? 'light' : 'medium');
             toggleFavorite(bag.id);
           }}
-          className="absolute right-2 top-2 grid size-9 place-items-center rounded-full bg-white/90 backdrop-blur"
+          className="glass absolute right-2.5 top-2.5 grid size-9 place-items-center rounded-pill"
         >
           <Heart
-            className={cn('size-5', isFavorite ? 'fill-red-500 text-red-500' : 'text-ink-700')}
+            className={cn(
+              'size-[1.15rem] transition-transform duration-300',
+              isFavorite ? 'scale-110 fill-danger text-danger' : 'text-label',
+            )}
           />
         </button>
 
-        <div className="absolute bottom-2 left-2 flex gap-1">
-          {soldOut ? (
-            <Badge tone="white">Épuisé</Badge>
-          ) : (
-            <>
-              <Badge tone="white">
-                {stock} {pluralize(stock, 'panier restant', 'paniers restants')}
-              </Badge>
-              {openNow && <Badge tone="green">À retirer maintenant</Badge>}
-              {!openNow && lastChance && <Badge tone="gold">Dernière chance</Badge>}
-            </>
-          )}
-        </div>
+        <span className="glass absolute bottom-2.5 left-2.5 rounded-pill px-2.5 py-1 text-caption font-semibold text-label">
+          {soldOut
+            ? 'Épuisé'
+            : `${stock} ${pluralize(stock, 'panier restant', 'paniers restants')}`}
+        </span>
+
+        {openNow && !soldOut && (
+          <span className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5 rounded-pill bg-brand px-2.5 py-1 text-caption font-semibold text-on-brand">
+            <span className="relative flex size-1.5">
+              <span className="animate-breathe absolute inline-flex size-full rounded-full bg-current" />
+              <span className="relative inline-flex size-1.5 rounded-full bg-current" />
+            </span>
+            À retirer
+          </span>
+        )}
       </div>
 
-      <div className="space-y-1.5 p-3">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h3 className="truncate font-extrabold leading-tight">{bag.storeName}</h3>
-            <p className="truncate text-sm text-ink-500">{bag.title}</p>
-          </div>
-          <span className="flex shrink-0 items-center gap-1 text-sm font-bold">
-            <Star className="size-3.5 fill-gold-300 text-gold-300" />
+      <div className="px-3.5 py-3">
+        <div className="flex items-baseline justify-between gap-2">
+          <h3 className="min-w-0 truncate text-headline font-semibold">{bag.storeName}</h3>
+          <span className="flex shrink-0 items-center gap-0.5 text-subhead font-semibold">
+            <Star className="size-3.5 fill-gold text-gold" />
             {formatRating(bag.rating)}
           </span>
         </div>
 
-        <p className="flex items-center gap-1 text-sm text-ink-500">
-          <Clock className="size-3.5" />
-          {formatPickupWindow(bag.pickupStartHour, bag.pickupEndHour, bag.pickupDayOffset)}
-        </p>
-
-        <div className="flex items-end justify-between gap-2 pt-0.5">
-          <span className="flex items-center gap-1 text-sm text-ink-500">
-            <MapPin className="size-3.5" />
-            {formatDistance(bag.distanceKm)}
-          </span>
-          <span className="flex items-baseline gap-1.5">
-            <span className="text-sm text-ink-400 line-through">
+        <div className="mt-0.5 flex items-end justify-between gap-3">
+          <p className="min-w-0 text-subhead text-label-2">
+            <span className="block truncate">
+              {formatPickupWindow(
+                bag.pickupStartHour,
+                bag.pickupEndHour,
+                bag.pickupDayOffset,
+              )}
+            </span>
+            <span className="block truncate">{formatDistance(bag.distanceKm)}</span>
+          </p>
+          <p className="flex shrink-0 items-baseline gap-1.5">
+            <span className="text-subhead text-label-3 line-through">
               {formatPrice(bag.originalValueCents)}
             </span>
-            <span className="text-lg font-black text-brand-700">
+            <span className="text-title3 font-bold text-brand">
               {formatPrice(bag.priceCents)}
             </span>
-          </span>
+          </p>
         </div>
       </div>
-    </Link>
+    </PressableLink>
   );
 }

@@ -1,58 +1,64 @@
 import { Check, MapPin, Plus } from 'lucide-react';
-import { PageHeader } from '@/components/layout/PageHeader';
+import { NavBar } from '@/components/layout/NavBar';
+import { Pressable } from '@/components/motion/Pressable';
 import { ADDRESSES, useAppStore } from '@/store/useAppStore';
-import { cn } from '@/lib/cn';
+import { selection } from '@/lib/haptics';
 
 export default function Addresses() {
   const addressId = useAppStore((s) => s.addressId);
   const setAddressId = useAppStore((s) => s.setAddressId);
 
   return (
-    <div className="pb-6">
-      <PageHeader title="Mes adresses" />
+    <div className="pb-tabbar">
+      <NavBar title="Adresses" back />
 
-      <ul className="space-y-2 px-4 pt-4">
-        {ADDRESSES.map((address) => {
-          const active = address.id === addressId;
-          return (
-            <li key={address.id}>
-              <button
-                type="button"
-                onClick={() => setAddressId(address.id)}
-                aria-pressed={active}
-                className={cn(
-                  'flex w-full items-start gap-3 rounded-card border p-3 text-left transition-colors',
-                  active ? 'border-brand-600 bg-brand-50' : 'border-ink-200 bg-white',
-                )}
-              >
-                <MapPin
-                  className={cn(
-                    'mt-0.5 size-5 shrink-0',
-                    active ? 'text-brand-600' : 'text-ink-400',
-                  )}
-                />
-                <span className="min-w-0 flex-1">
-                  <span className="block font-extrabold">{address.label}</span>
-                  <span className="block text-sm text-ink-500">{address.line}</span>
-                  {address.details && (
-                    <span className="block text-xs text-ink-400">{address.details}</span>
-                  )}
-                </span>
-                {active && <Check className="size-5 shrink-0 text-brand-600" />}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="space-y-3 px-4 pt-1">
+        <ul className="divide-y divide-separator overflow-hidden rounded-card bg-surface">
+          {ADDRESSES.map((address) => {
+            const active = address.id === addressId;
+            return (
+              <li key={address.id}>
+                <Pressable
+                  onClick={() => {
+                    selection();
+                    setAddressId(address.id);
+                  }}
+                  haptic={false}
+                  scale={0.99}
+                  aria-pressed={active}
+                  className="flex w-full items-start gap-3 px-3.5 py-3.5 text-left"
+                >
+                  <MapPin
+                    className={`mt-0.5 size-[1.15rem] shrink-0 ${
+                      active ? 'text-brand' : 'text-label-3'
+                    }`}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-callout font-medium">{address.label}</span>
+                    <span className="block text-subhead text-label-2">{address.line}</span>
+                    {address.details && (
+                      <span className="block text-caption text-label-3">
+                        {address.details}
+                      </span>
+                    )}
+                  </span>
+                  <Check
+                    className="size-[1.15rem] shrink-0 text-brand transition-opacity duration-200"
+                    style={{ opacity: active ? 1 : 0 }}
+                  />
+                </Pressable>
+              </li>
+            );
+          })}
+        </ul>
 
-      <div className="px-4 pt-3">
-        <button
-          type="button"
-          className="flex w-full items-center justify-center gap-2 rounded-card border border-dashed border-ink-200 py-3.5 text-sm font-bold text-ink-500"
+        <Pressable
+          scale={0.985}
+          className="flex w-full items-center justify-center gap-2 rounded-card border border-dashed border-separator py-3.5 text-subhead font-semibold text-label-2"
         >
           <Plus className="size-4" />
           Ajouter une adresse
-        </button>
+        </Pressable>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import { cn } from '@/lib/cn';
 
-/** Marque SaveEats : pastille « coche + sac » reprise du logo. */
+/** Marque SaveEats : pastille « coche + sac », reprise du logo. */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 512 512" className={cn('size-9', className)} aria-hidden="true">
@@ -29,20 +29,14 @@ export function LogoMark({ className }: { className?: string }) {
   );
 }
 
-/** Logo complet : pastille + mot-symbole « SaveEats ». */
-export function Logo({
-  className,
-  onDark = false,
-}: {
-  className?: string;
-  onDark?: boolean;
-}) {
+/** Logo complet : pastille + mot-symbole. */
+export function Logo({ className }: { className?: string }) {
   return (
     <span className={cn('inline-flex items-center gap-2', className)}>
       <LogoMark />
-      <span className="text-xl font-black tracking-tight">
-        <span className={onDark ? 'text-white' : 'text-brand-700'}>Save</span>
-        <span className="text-gold-300">Eats</span>
+      <span className="text-title3 font-bold tracking-tight">
+        <span className="text-brand">Save</span>
+        <span className="text-gold">Eats</span>
       </span>
     </span>
   );

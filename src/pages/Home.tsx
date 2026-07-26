@@ -1,19 +1,19 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowRight, Leaf, Sparkles, TrendingUp } from 'lucide-react';
+import { ArrowRight, Leaf } from 'lucide-react';
 import { HomeHeader } from '@/components/layout/HomeHeader';
 import { RestaurantCard } from '@/components/delivery/RestaurantCard';
 import { BagCard } from '@/components/rescue/BagCard';
 import { Cover } from '@/components/ui/Cover';
-import { Badge } from '@/components/ui/Badge';
+import { Pressable, PressableLink } from '@/components/motion/Pressable';
+import { ActiveOrderBanner } from '@/components/orders/ActiveOrderBanner';
 import { CATEGORIES, RESCUE_FILTERS } from '@/data/categories';
 import { RESTAURANTS } from '@/data/restaurants';
 import { SURPRISE_BAGS } from '@/data/bags';
 import { useAppStore, useImpact } from '@/store/useAppStore';
+import { selection } from '@/lib/haptics';
 import { isCollectionOpen } from '@/lib/time';
 import { discountPercent, formatCo2, formatPrice, pluralize } from '@/lib/format';
 import { cn } from '@/lib/cn';
-import { ActiveOrderBanner } from '@/components/orders/ActiveOrderBanner';
 
 export default function Home() {
   const mode = useAppStore((s) => s.mode);
@@ -36,144 +36,143 @@ function DeliveryHome() {
   );
 
   const fastest = useMemo(
-    () => [...RESTAURANTS].sort((a, b) => a.etaMaxMinutes - b.etaMaxMinutes).slice(0, 4),
+    () => [...RESTAURANTS].sort((a, b) => a.etaMaxMinutes - b.etaMaxMinutes).slice(0, 5),
     [],
   );
 
   return (
-    <div className="pb-6">
-      <HomeHeader placeholder="Restaurant, plat, cuisine…" />
+    <div className="pb-tabbar">
+      <HomeHeader placeholder="Restaurant, plat, cuisine" />
       <ActiveOrderBanner />
 
-      <section className="pt-4">
-        <div className="no-scrollbar flex gap-3 overflow-x-auto px-4 pb-1">
+      <Rail>
+        <CategoryChip
+          label="Tout"
+          emoji="🍽️"
+          active={categoryId === null}
+          onClick={() => setCategoryId(null)}
+        />
+        {CATEGORIES.map((category) => (
           <CategoryChip
-            label="Tout"
-            emoji="🍽️"
-            active={categoryId === null}
-            onClick={() => setCategoryId(null)}
+            key={category.id}
+            label={category.label}
+            emoji={category.emoji}
+            active={categoryId === category.id}
+            onClick={() =>
+              setCategoryId((current) => (current === category.id ? null : category.id))
+            }
           />
-          {CATEGORIES.map((category) => (
-            <CategoryChip
-              key={category.id}
-              label={category.label}
-              emoji={category.emoji}
-              active={categoryId === category.id}
-              onClick={() =>
-                setCategoryId((current) => (current === category.id ? null : category.id))
-              }
-            />
-          ))}
-        </div>
-      </section>
+        ))}
+      </Rail>
 
       <RescueTeaser />
 
-      <section className="px-4 pt-5">
-        <SectionTitle icon={TrendingUp} title="Livré en moins de 30 min" />
-        <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-2 pt-3">
-          {fastest.map((restaurant) => (
-            <Link
+      <Section title="Livré en moins de 30 min">
+        <Rail>
+          {fastest.map((restaurant, index) => (
+            <PressableLink
               key={restaurant.id}
               to={`/restaurant/${restaurant.id}`}
-              className="w-36 shrink-0 overflow-hidden rounded-2xl bg-white shadow-card"
+              scale={0.97}
+              className="animate-rise w-[8.5rem] shrink-0 overflow-hidden rounded-card bg-surface shadow-card"
+              style={{ animationDelay: `${index * 40}ms` }}
             >
               <Cover
                 emoji={restaurant.emoji}
                 gradient={restaurant.gradient}
-                className="h-20 w-full"
+                className="h-[4.75rem] w-full"
                 emojiClassName="text-4xl"
               />
-              <div className="p-2">
-                <p className="truncate text-sm font-extrabold">{restaurant.name}</p>
-                <p className="text-xs text-ink-500">
-                  {restaurant.etaMinMinutes}-{restaurant.etaMaxMinutes} min
+              <div className="px-2.5 py-2">
+                <p className="truncate text-subhead font-semibold">{restaurant.name}</p>
+                <p className="text-caption text-label-2">
+                  {restaurant.etaMinMinutes}–{restaurant.etaMaxMinutes} min
                 </p>
               </div>
-            </Link>
+            </PressableLink>
           ))}
-        </div>
-      </section>
+        </Rail>
+      </Section>
 
-      <section className="space-y-3 px-4 pt-5">
-        <SectionTitle
-          icon={Sparkles}
-          title={
-            categoryId
-              ? `${CATEGORIES.find((c) => c.id === categoryId)?.label ?? ''} près de vous`
-              : 'Tous les restaurants'
-          }
-          subtitle={`${restaurants.length} ${pluralize(restaurants.length, 'adresse', 'adresses')}`}
-        />
-        {restaurants.length === 0 ? (
-          <EmptyState
-            emoji="🔍"
-            title="Aucun restaurant dans cette catégorie"
-            hint="Essayez une autre catégorie ou passez en mode anti-gaspi."
-          />
-        ) : (
-          restaurants.map((restaurant) => (
-            <RestaurantCard key={restaurant.id} restaurant={restaurant} />
-          ))
-        )}
-      </section>
+      <Section
+        title={
+          categoryId
+            ? (CATEGORIES.find((c) => c.id === categoryId)?.label ?? 'Restaurants')
+            : 'Tous les restaurants'
+        }
+        aside={`${restaurants.length} ${pluralize(restaurants.length, 'adresse', 'adresses')}`}
+      >
+        <div className="space-y-3 px-4">
+          {restaurants.length === 0 ? (
+            <EmptyState
+              emoji="🔍"
+              title="Rien dans cette catégorie"
+              hint="Essayez-en une autre, ou passez en anti-gaspi."
+            />
+          ) : (
+            restaurants.map((restaurant, index) => (
+              <RestaurantCard key={restaurant.id} restaurant={restaurant} index={index} />
+            ))
+          )}
+        </div>
+      </Section>
     </div>
   );
 }
 
-/** Passerelle entre les deux univers, directement dans le fil livraison. */
+/** Passerelle vers l'autre univers, posée au milieu du fil livraison. */
 function RescueTeaser() {
   const setMode = useAppStore((s) => s.setMode);
   const bags = SURPRISE_BAGS.filter((b) => b.quantityLeft > 0).slice(0, 3);
 
   return (
-    <section className="mt-5 px-4">
-      <div className="rounded-card bg-linear-to-br from-brand-600 to-brand-800 p-4 text-white shadow-card">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className="flex items-center gap-1.5 text-sm font-black uppercase tracking-wide text-gold-300">
-              <Leaf className="size-4" />
-              Anti-gaspi
-            </p>
-            <h2 className="mt-1 text-lg font-extrabold leading-tight">
-              Sauvez un panier surprise près de chez vous
-            </h2>
-            <p className="mt-1 text-sm text-white/80">
-              Jusqu’à -70 % sur les invendus du jour, à retirer en boutique.
-            </p>
-          </div>
-          <span className="text-3xl">🌍</span>
-        </div>
+    <section className="px-4 pt-4">
+      <div className="specular overflow-hidden rounded-card bg-linear-to-br from-brand to-brand-strong p-4 text-on-brand shadow-card">
+        <div className="relative z-10">
+          <p className="flex items-center gap-1.5 text-caption font-bold uppercase tracking-wide text-on-brand/70">
+            <Leaf className="size-3.5" />
+            Anti-gaspi
+          </p>
+          <h2 className="mt-1.5 text-title3 font-bold leading-tight text-balance">
+            Sauvez un panier près de chez vous
+          </h2>
+          <p className="mt-1 text-subhead text-on-brand/75">
+            Jusqu’à −70 % sur les invendus du jour.
+          </p>
 
-        <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto pb-1">
-          {bags.map((bag) => (
-            <Link
-              key={bag.id}
-              to={`/panier-surprise/${bag.id}`}
-              onClick={() => setMode('rescue')}
-              className="flex w-40 shrink-0 items-center gap-2 rounded-2xl bg-white/12 p-2 backdrop-blur"
-            >
-              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/90 text-xl">
-                {bag.emoji}
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate text-xs font-extrabold">{bag.storeName}</span>
-                <span className="block text-sm font-black text-gold-300">
-                  {formatPrice(bag.priceCents)}
+          <div className="no-scrollbar -mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1">
+            {bags.map((bag) => (
+              <PressableLink
+                key={bag.id}
+                to={`/panier-surprise/${bag.id}`}
+                onClick={() => setMode('rescue')}
+                scale={0.96}
+                className="flex w-[9.5rem] shrink-0 items-center gap-2 rounded-pill bg-on-brand/15 p-1.5 pr-3 backdrop-blur"
+              >
+                <span className="grid size-8 shrink-0 place-items-center rounded-pill bg-on-brand/90 text-base">
+                  {bag.emoji}
                 </span>
-              </span>
-            </Link>
-          ))}
-        </div>
+                <span className="min-w-0">
+                  <span className="block truncate text-caption font-semibold">
+                    {bag.storeName}
+                  </span>
+                  <span className="block text-subhead font-bold">
+                    {formatPrice(bag.priceCents)}
+                  </span>
+                </span>
+              </PressableLink>
+            ))}
+          </div>
 
-        <button
-          type="button"
-          onClick={() => setMode('rescue')}
-          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-2xl bg-gold-300 py-2.5 text-sm font-black text-ink-900"
-        >
-          Voir tous les paniers
-          <ArrowRight className="size-4" />
-        </button>
+          <Pressable
+            onClick={() => setMode('rescue')}
+            haptic="medium"
+            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-pill bg-on-brand py-2.5 text-subhead font-bold text-brand"
+          >
+            Voir tous les paniers
+            <ArrowRight className="size-4" />
+          </Pressable>
+        </div>
       </div>
     </section>
   );
@@ -185,7 +184,7 @@ function RescueTeaser() {
 
 function RescueHome() {
   const [filterId, setFilterId] = useState<string>('all');
-  const impact = useImpact();
+  const impactStats = useImpact();
   const bagStock = useAppStore((s) => s.bagStock);
 
   const bags = useMemo(() => {
@@ -194,14 +193,13 @@ function RescueHome() {
       stock: bagStock[bag.id] ?? bag.quantityLeft,
     }));
 
-    const filtered = withStock.filter(({ bag }) => {
-      if (filterId === 'all') return true;
-      if (filterId === 'now') return isCollectionOpen(bag);
-      return bag.storeKind === filterId;
-    });
-
-    // Les paniers épuisés restent visibles, mais en bas de liste.
-    return filtered
+    return withStock
+      .filter(({ bag }) => {
+        if (filterId === 'all') return true;
+        if (filterId === 'now') return isCollectionOpen(bag);
+        return bag.storeKind === filterId;
+      })
+      // Les paniers épuisés restent visibles, mais en fin de liste.
       .sort((a, b) => {
         if ((a.stock > 0) !== (b.stock > 0)) return a.stock > 0 ? -1 : 1;
         return a.bag.distanceKm - b.bag.distanceKm;
@@ -209,108 +207,112 @@ function RescueHome() {
       .map(({ bag }) => bag);
   }, [filterId, bagStock]);
 
-  const lastChance = SURPRISE_BAGS.filter(
+  const openNow = SURPRISE_BAGS.filter(
     (b) => isCollectionOpen(b) && (bagStock[b.id] ?? b.quantityLeft) > 0,
   );
 
   return (
-    <div className="pb-6">
-      <HomeHeader placeholder="Boulangerie, supermarché, restaurant…" />
+    <div className="pb-tabbar">
+      <HomeHeader placeholder="Boulangerie, supermarché, restaurant" />
       <ActiveOrderBanner />
 
-      <section className="px-4 pt-4">
-        <Link
+      <section className="px-4 pt-1">
+        <PressableLink
           to="/profil/impact"
-          className="flex items-center justify-between rounded-card bg-brand-50 p-3.5 shadow-card"
+          scale={0.985}
+          className="animate-rise flex items-center justify-between gap-3 rounded-card bg-brand-soft px-4 py-3"
         >
-          <div>
-            <p className="text-sm font-extrabold text-brand-800">Votre impact</p>
-            <p className="text-xs text-ink-500">
-              {impact.bagsSaved} {pluralize(impact.bagsSaved, 'panier sauvé', 'paniers sauvés')} ·{' '}
-              {formatCo2(impact.co2SavedGrams)} de CO₂ évités
-            </p>
-          </div>
-          <span className="flex items-center gap-1 text-sm font-black text-brand-700">
-            {formatPrice(impact.moneySavedCents)} économisés
-            <ArrowRight className="size-4" />
+          <span>
+            <span className="block text-subhead font-semibold text-brand-strong">
+              {impactStats.bagsSaved}{' '}
+              {pluralize(impactStats.bagsSaved, 'panier sauvé', 'paniers sauvés')}
+            </span>
+            <span className="block text-caption text-label-2">
+              {formatCo2(impactStats.co2SavedGrams)} de CO₂ ·{' '}
+              {formatPrice(impactStats.moneySavedCents)} économisés
+            </span>
           </span>
-        </Link>
+          <ArrowRight className="size-4 shrink-0 text-brand" />
+        </PressableLink>
       </section>
 
-      <section className="pt-4">
-        <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 pb-1">
-          {RESCUE_FILTERS.map((filter) => (
-            <button
-              key={filter.id}
-              type="button"
-              onClick={() => setFilterId(filter.id)}
-              className={cn(
-                'flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-sm font-bold transition-colors',
-                filterId === filter.id
-                  ? 'bg-brand-600 text-white'
-                  : 'bg-ink-100 text-ink-700',
-              )}
-            >
-              <span aria-hidden="true">{filter.emoji}</span>
-              {filter.label}
-            </button>
-          ))}
-        </div>
-      </section>
+      <Rail>
+        {RESCUE_FILTERS.map((filter) => (
+          <Pressable
+            key={filter.id}
+            onClick={() => {
+              selection();
+              setFilterId(filter.id);
+            }}
+            haptic={false}
+            scale={0.95}
+            aria-pressed={filterId === filter.id}
+            className={cn(
+              'flex shrink-0 items-center gap-1.5 rounded-pill px-3.5 py-2 text-subhead font-semibold',
+              'transition-colors duration-200',
+              filterId === filter.id
+                ? 'bg-brand text-on-brand'
+                : 'bg-fill text-label-2',
+            )}
+          >
+            <span aria-hidden="true">{filter.emoji}</span>
+            {filter.label}
+          </Pressable>
+        ))}
+      </Rail>
 
-      {lastChance.length > 0 && filterId === 'all' && (
-        <section className="px-4 pt-5">
-          <SectionTitle
-            icon={Leaf}
-            title="À sauver tout de suite"
-            subtitle="Créneau de retrait ouvert"
-          />
-          <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 pb-2 pt-3">
-            {lastChance.map((bag) => (
-              <Link
+      {openNow.length > 0 && filterId === 'all' && (
+        <Section title="À sauver tout de suite" aside="Retrait ouvert">
+          <Rail>
+            {openNow.map((bag, index) => (
+              <PressableLink
                 key={bag.id}
                 to={`/panier-surprise/${bag.id}`}
-                className="w-44 shrink-0 overflow-hidden rounded-2xl bg-white shadow-card"
+                scale={0.97}
+                className="animate-rise w-[10.5rem] shrink-0 overflow-hidden rounded-card bg-surface shadow-card"
+                style={{ animationDelay: `${index * 40}ms` }}
               >
-                <Cover
-                  emoji={bag.emoji}
-                  gradient={bag.gradient}
-                  className="h-20 w-full"
-                  emojiClassName="text-4xl"
-                />
-                <div className="space-y-1 p-2">
-                  <p className="truncate text-sm font-extrabold">{bag.storeName}</p>
-                  <div className="flex items-center justify-between">
-                    <Badge tone="green">
-                      -{discountPercent(bag.priceCents, bag.originalValueCents)} %
-                    </Badge>
-                    <span className="text-sm font-black text-brand-700">
-                      {formatPrice(bag.priceCents)}
-                    </span>
-                  </div>
+                <div className="relative">
+                  <Cover
+                    emoji={bag.emoji}
+                    gradient={bag.gradient}
+                    className="h-[4.75rem] w-full"
+                    emojiClassName="text-4xl"
+                  />
+                  <span className="absolute left-2 top-2 rounded-pill bg-brand px-2 py-0.5 text-micro font-bold text-on-brand">
+                    −{discountPercent(bag.priceCents, bag.originalValueCents)} %
+                  </span>
                 </div>
-              </Link>
+                <div className="flex items-baseline justify-between gap-2 px-2.5 py-2">
+                  <p className="min-w-0 truncate text-subhead font-semibold">
+                    {bag.storeName}
+                  </p>
+                  <p className="shrink-0 text-subhead font-bold text-brand">
+                    {formatPrice(bag.priceCents)}
+                  </p>
+                </div>
+              </PressableLink>
             ))}
-          </div>
-        </section>
+          </Rail>
+        </Section>
       )}
 
-      <section className="space-y-3 px-4 pt-5">
-        <SectionTitle
-          icon={Sparkles}
-          title="Paniers surprise près de vous"
-          subtitle={`${bags.length} ${pluralize(bags.length, 'commerce', 'commerces')}`}
-        />
-        {bags.length === 0 ? (
-          <EmptyState
-            emoji="🌙"
-            title="Aucun panier sur ce filtre"
-            hint="Revenez un peu plus tard : les commerçants publient leurs invendus en fin de journée."
-          />
-        ) : (
-          bags.map((bag) => <BagCard key={bag.id} bag={bag} />)
-        )}
-      </section>
+      <Section
+        title="Paniers près de vous"
+        aside={`${bags.length} ${pluralize(bags.length, 'commerce', 'commerces')}`}
+      >
+        <div className="space-y-3 px-4">
+          {bags.length === 0 ? (
+            <EmptyState
+              emoji="🌙"
+              title="Rien sur ce filtre"
+              hint="Les commerçants publient leurs invendus en fin de journée."
+            />
+          ) : (
+            bags.map((bag, index) => <BagCard key={bag.id} bag={bag} index={index} />)
+          )}
+        </div>
+      </Section>
     </div>
   );
 }
@@ -318,6 +320,39 @@ function RescueHome() {
 /* ------------------------------------------------------------------ */
 /* Éléments partagés                                                    */
 /* ------------------------------------------------------------------ */
+
+/** Bande horizontale débordant volontairement des marges de l'écran. */
+function Rail({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="no-scrollbar flex gap-2.5 overflow-x-auto px-4 pb-1 pt-3.5">
+      {children}
+    </div>
+  );
+}
+
+export function Section({
+  title,
+  aside,
+  children,
+}: {
+  title: string;
+  aside?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="pt-5">
+      <div className="flex items-baseline justify-between gap-3 px-4">
+        <h2 className="min-w-0 text-title3 font-bold">{title}</h2>
+        {aside && (
+          <span className="shrink-0 whitespace-nowrap text-caption font-medium text-label-3">
+            {aside}
+          </span>
+        )}
+      </div>
+      <div className="pt-1">{children}</div>
+    </section>
+  );
+}
 
 function CategoryChip({
   label,
@@ -331,53 +366,34 @@ function CategoryChip({
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
+    <Pressable
+      onClick={() => {
+        selection();
+        onClick();
+      }}
+      haptic={false}
+      scale={0.93}
       aria-pressed={active}
-      className="flex w-16 shrink-0 flex-col items-center gap-1"
+      className="flex w-[3.75rem] shrink-0 flex-col items-center gap-1"
     >
       <span
         className={cn(
-          'grid size-14 place-items-center rounded-2xl text-2xl transition-colors',
-          active ? 'bg-brand-600 ring-2 ring-brand-600 ring-offset-2' : 'bg-ink-100',
+          'grid size-[3.25rem] place-items-center rounded-[1.15rem] text-2xl',
+          'transition-colors duration-200',
+          active ? 'bg-brand-soft ring-2 ring-brand' : 'bg-fill',
         )}
       >
         {emoji}
       </span>
       <span
         className={cn(
-          'text-center text-[11px] font-bold leading-tight',
-          active ? 'text-brand-700' : 'text-ink-500',
+          'text-center text-micro font-semibold leading-tight',
+          active ? 'text-brand' : 'text-label-2',
         )}
       >
         {label}
       </span>
-    </button>
-  );
-}
-
-export function SectionTitle({
-  icon: Icon,
-  title,
-  subtitle,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  title: string;
-  subtitle?: string;
-}) {
-  return (
-    <div className="flex items-baseline justify-between gap-3">
-      <h2 className="flex min-w-0 items-baseline gap-1.5 text-lg font-extrabold">
-        <Icon className="size-4.5 shrink-0 translate-y-0.5 text-brand-600" />
-        <span className="min-w-0">{title}</span>
-      </h2>
-      {subtitle && (
-        <span className="shrink-0 whitespace-nowrap text-xs font-bold text-ink-400">
-          {subtitle}
-        </span>
-      )}
-    </div>
+    </Pressable>
   );
 }
 
@@ -391,10 +407,12 @@ export function EmptyState({
   hint?: string;
 }) {
   return (
-    <div className="rounded-card bg-ink-50 px-4 py-10 text-center">
+    <div className="animate-rise rounded-card bg-fill px-4 py-12 text-center">
       <p className="text-4xl">{emoji}</p>
-      <p className="mt-2 font-extrabold">{title}</p>
-      {hint && <p className="mx-auto mt-1 max-w-[32ch] text-sm text-ink-500">{hint}</p>}
+      <p className="mt-2.5 text-headline font-semibold">{title}</p>
+      {hint && (
+        <p className="mx-auto mt-1 max-w-[30ch] text-subhead text-label-2">{hint}</p>
+      )}
     </div>
   );
 }

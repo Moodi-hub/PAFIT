@@ -40,8 +40,10 @@ export function PickupCode({ code, size = 21 }: { code: string; size?: number })
   }, [code, size]);
 
   return (
+    // Contraste fixe, indépendant du thème : un code doit rester scannable
+    // et lisible dans n'importe quelle condition d'éclairage.
     <div
-      className="grid gap-px rounded-xl bg-white p-3"
+      className="grid gap-px rounded-[1.1rem] bg-white p-3.5"
       style={{ gridTemplateColumns: `repeat(${size}, minmax(0, 1fr))` }}
       role="img"
       aria-label={`Code de retrait ${code}`}
@@ -49,7 +51,8 @@ export function PickupCode({ code, size = 21 }: { code: string; size?: number })
       {cells.map((filled, i) => (
         <span
           key={i}
-          className={filled ? 'aspect-square bg-ink-900' : 'aspect-square bg-white'}
+          className="aspect-square"
+          style={{ backgroundColor: filled ? '#0d1711' : '#ffffff' }}
         />
       ))}
     </div>

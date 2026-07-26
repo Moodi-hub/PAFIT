@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
-type Tone = 'green' | 'gold' | 'neutral' | 'red' | 'white';
+type Tone = 'brand' | 'gold' | 'neutral' | 'danger' | 'glass' | 'solid';
 
 const TONES: Record<Tone, string> = {
-  green: 'bg-brand-100 text-brand-800',
-  gold: 'bg-gold-100 text-gold-600',
-  neutral: 'bg-ink-100 text-ink-700',
-  red: 'bg-red-100 text-red-700',
-  white: 'bg-white/90 text-ink-900 backdrop-blur',
+  brand: 'bg-brand-soft text-brand-strong',
+  gold: 'bg-gold-soft text-gold-strong',
+  neutral: 'bg-fill text-label-2',
+  danger: 'bg-danger-soft text-danger',
+  glass: 'glass text-label',
+  solid: 'bg-brand text-on-brand',
 };
 
 export function Badge({
@@ -23,7 +24,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold',
+        'inline-flex items-center gap-1 rounded-pill px-2 py-[3px] text-caption font-semibold',
         TONES[tone],
         className,
       )}

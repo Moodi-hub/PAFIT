@@ -2,8 +2,9 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 /**
- * Visuel de vignette : dégradé de marque + emoji, plutôt qu'une photo distante.
- * Garde l'app entièrement autonome (aucune ressource externe à charger).
+ * Visuel de vignette : dégradé de marque + emoji, plutôt qu'une photo
+ * distante. L'app reste ainsi autonome (aucune ressource à charger) et les
+ * cartes gardent une cohérence chromatique impossible avec des photos.
  */
 export function Cover({
   emoji,
@@ -26,12 +27,13 @@ export function Cover({
         className,
       )}
     >
+      {/* Voile lumineux : donne du relief sans surcharger la vignette. */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 opacity-25 mix-blend-overlay"
+        className="absolute inset-0"
         style={{
-          backgroundImage:
-            'repeating-conic-gradient(from 0deg at 50% 45%, rgba(255,255,255,.55) 0deg 4deg, transparent 4deg 10deg)',
+          background:
+            'radial-gradient(120% 90% at 25% 12%, rgb(255 255 255 / 0.42), transparent 58%)',
         }}
       />
       <span className={cn('relative drop-shadow-sm', emojiClassName ?? 'text-5xl')}>

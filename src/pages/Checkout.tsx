@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { Apple, Check, CreditCard, MapPin, Wallet } from 'lucide-react';
-import { PageHeader } from '@/components/layout/PageHeader';
+import { NavBar } from '@/components/layout/NavBar';
 import { Button } from '@/components/ui/Button';
+import { Pressable } from '@/components/motion/Pressable';
+import { FloatingBar } from '@/components/motion/FloatingBar';
 import { getRestaurant } from '@/data/restaurants';
 import {
   ADDRESSES,
@@ -10,15 +12,16 @@ import {
   useAppStore,
   useCartSubtotal,
 } from '@/store/useAppStore';
+import { notify, selection } from '@/lib/haptics';
 import { formatFee, formatPrice } from '@/lib/format';
 import { cn } from '@/lib/cn';
 
 const TIPS = [0, 100, 200, 300];
 
 const PAYMENTS = [
-  { id: 'card', label: 'Visa •••• 4242', icon: CreditCard },
   { id: 'applepay', label: 'Apple Pay', icon: Apple },
-  { id: 'wallet', label: 'Cagnotte SaveEats · 12,40 €', icon: Wallet },
+  { id: 'card', label: 'Visa •••• 4242', icon: CreditCard },
+  { id: 'wallet', label: 'Cagnotte · 12,40 €', icon: Wallet },
 ];
 
 export default function Checkout() {
@@ -29,167 +32,179 @@ export default function Checkout() {
   const subtotal = useCartSubtotal();
 
   const [tipCents, setTipCents] = useState(100);
-  const [paymentId, setPaymentId] = useState('card');
+  const [paymentId, setPaymentId] = useState('applepay');
   const [placedOrderId, setPlacedOrderId] = useState<string | null>(null);
 
   const restaurant = cart.restaurantId ? getRestaurant(cart.restaurantId) : undefined;
 
-  // La commande vide le panier : on redirige vers le suivi avant que la garde
-  // « panier vide » ci-dessous ne renvoie l'utilisateur en arrière.
+  // Passer commande vide le panier : on redirige vers le suivi avant que la
+  // garde « panier vide » ci-dessous ne renvoie l'utilisateur en arrière.
   if (placedOrderId) return <Navigate to={`/suivi/${placedOrderId}`} replace />;
   if (!restaurant || cart.lines.length === 0) return <Navigate to="/panier" replace />;
 
-  const total =
-    subtotal + restaurant.deliveryFeeCents + SERVICE_FEE_CENTS + tipCents;
+  const total = subtotal + restaurant.deliveryFeeCents + SERVICE_FEE_CENTS + tipCents;
 
   function handleSubmit() {
     const order = placeDeliveryOrder(restaurant!, tipCents);
+    notify('success');
     setPlacedOrderId(order.id);
   }
 
   return (
-    <div className="pb-6">
-      <PageHeader title="Validation de la commande" />
+    <div className="pb-tabbar">
+      <NavBar title="Commande" back />
 
-      <section className="space-y-2 px-4 pt-4">
-        <h2 className="font-extrabold">Adresse de livraison</h2>
-        <div className="space-y-2">
+      <div className="space-y-6 px-4 pt-1">
+        <Group title="Adresse de livraison">
           {ADDRESSES.map((address) => (
-            <label
+            <Choice
               key={address.id}
-              className={cn(
-                'flex cursor-pointer items-start gap-3 rounded-2xl border p-3 transition-colors',
-                addressId === address.id
-                  ? 'border-brand-600 bg-brand-50'
-                  : 'border-ink-200 bg-white',
-              )}
-            >
-              <input
-                type="radio"
-                name="address"
-                checked={addressId === address.id}
-                onChange={() => setAddressId(address.id)}
-                className="sr-only"
-              />
-              <MapPin
+              selected={addressId === address.id}
+              onSelect={() => {
+                selection();
+                setAddressId(address.id);
+              }}
+              icon={<MapPin className="size-[1.15rem]" />}
+              title={address.label}
+              subtitle={address.line}
+            />
+          ))}
+        </Group>
+
+        <section>
+          <h2 className="px-1 pb-2 text-headline font-semibold">Pourboire du livreur</h2>
+          <div className="flex gap-2">
+            {TIPS.map((tip) => (
+              <Pressable
+                key={tip}
+                onClick={() => {
+                  selection();
+                  setTipCents(tip);
+                }}
+                haptic={false}
+                scale={0.94}
+                aria-pressed={tipCents === tip}
                 className={cn(
-                  'mt-0.5 size-5 shrink-0',
-                  addressId === address.id ? 'text-brand-600' : 'text-ink-400',
+                  'flex-1 rounded-pill py-2.5 text-subhead font-semibold transition-colors duration-200',
+                  tipCents === tip ? 'bg-brand text-on-brand' : 'bg-fill text-label-2',
                 )}
-              />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-extrabold">{address.label}</span>
-                <span className="block text-sm text-ink-500">{address.line}</span>
-                {address.details && (
-                  <span className="block text-xs text-ink-400">{address.details}</span>
-                )}
-              </span>
-              {addressId === address.id && (
-                <Check className="size-5 shrink-0 text-brand-600" />
-              )}
-            </label>
-          ))}
-        </div>
-      </section>
-
-      <section className="space-y-2 px-4 pt-5">
-        <h2 className="font-extrabold">Pourboire du livreur</h2>
-        <p className="text-sm text-ink-500">
-          100 % du pourboire est reversé à votre livreur.
-        </p>
-        <div className="flex gap-2">
-          {TIPS.map((tip) => (
-            <button
-              key={tip}
-              type="button"
-              onClick={() => setTipCents(tip)}
-              className={cn(
-                'flex-1 rounded-2xl py-2.5 text-sm font-extrabold transition-colors',
-                tipCents === tip
-                  ? 'bg-brand-600 text-white'
-                  : 'bg-ink-100 text-ink-700',
-              )}
-            >
-              {tip === 0 ? 'Aucun' : formatPrice(tip)}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section className="space-y-2 px-4 pt-5">
-        <h2 className="font-extrabold">Moyen de paiement</h2>
-        <div className="space-y-2">
-          {PAYMENTS.map(({ id, label, icon: Icon }) => (
-            <label
-              key={id}
-              className={cn(
-                'flex cursor-pointer items-center gap-3 rounded-2xl border p-3 transition-colors',
-                paymentId === id
-                  ? 'border-brand-600 bg-brand-50'
-                  : 'border-ink-200 bg-white',
-              )}
-            >
-              <input
-                type="radio"
-                name="payment"
-                checked={paymentId === id}
-                onChange={() => setPaymentId(id)}
-                className="sr-only"
-              />
-              <Icon
-                className={cn(
-                  'size-5',
-                  paymentId === id ? 'text-brand-600' : 'text-ink-400',
-                )}
-              />
-              <span className="flex-1 text-sm font-bold">{label}</span>
-              {paymentId === id && <Check className="size-5 text-brand-600" />}
-            </label>
-          ))}
-        </div>
-      </section>
-
-      <section className="mt-5 space-y-2 border-t border-ink-100 px-4 pt-4 text-sm">
-        <h2 className="pb-1 font-extrabold text-ink-900">Récapitulatif</h2>
-        {cart.lines.map((line) => (
-          <div key={line.lineId} className="flex items-start justify-between gap-3">
-            <span className="text-ink-500">
-              {line.quantity} × {line.name}
-            </span>
-            <span className="shrink-0 font-bold tabular-nums">
-              {formatPrice(line.unitPriceCents * line.quantity)}
-            </span>
+              >
+                {tip === 0 ? 'Aucun' : formatPrice(tip)}
+              </Pressable>
+            ))}
           </div>
-        ))}
-        <div className="mt-2 space-y-1 border-t border-ink-100 pt-2">
-          <SummaryRow label="Sous-total" value={formatPrice(subtotal)} />
-          <SummaryRow
-            label="Frais de livraison"
-            value={formatFee(restaurant.deliveryFeeCents)}
-          />
-          <SummaryRow label="Frais de service" value={formatPrice(SERVICE_FEE_CENTS)} />
-          <SummaryRow label="Pourboire" value={formatPrice(tipCents)} />
-        </div>
-        <div className="flex items-center justify-between border-t border-ink-100 pt-3 text-base font-black">
-          <span>Total</span>
-          <span className="tabular-nums">{formatPrice(total)}</span>
-        </div>
-      </section>
+          <p className="px-1 pt-1.5 text-caption text-label-3">
+            Reversé intégralement à votre livreur.
+          </p>
+        </section>
 
-      <div className="px-4 pt-5">
-        <Button size="lg" fullWidth onClick={handleSubmit}>
+        <Group title="Paiement">
+          {PAYMENTS.map(({ id, label, icon: Icon }) => (
+            <Choice
+              key={id}
+              selected={paymentId === id}
+              onSelect={() => {
+                selection();
+                setPaymentId(id);
+              }}
+              icon={<Icon className="size-[1.15rem]" />}
+              title={label}
+            />
+          ))}
+        </Group>
+
+        <section>
+          <h2 className="px-1 pb-2 text-headline font-semibold">Récapitulatif</h2>
+          <div className="space-y-2 rounded-card bg-surface p-4 text-subhead">
+            {cart.lines.map((line) => (
+              <div key={line.lineId} className="flex items-start justify-between gap-3">
+                <span className="text-label-2">
+                  {line.quantity} × {line.name}
+                </span>
+                <span className="shrink-0 font-medium tabular-nums">
+                  {formatPrice(line.unitPriceCents * line.quantity)}
+                </span>
+              </div>
+            ))}
+            <div className="space-y-1.5 border-t border-separator pt-2.5">
+              <SummaryRow label="Sous-total" value={formatPrice(subtotal)} />
+              <SummaryRow
+                label="Livraison"
+                value={formatFee(restaurant.deliveryFeeCents)}
+              />
+              <SummaryRow
+                label="Frais de service"
+                value={formatPrice(SERVICE_FEE_CENTS)}
+              />
+              <SummaryRow label="Pourboire" value={formatPrice(tipCents)} />
+            </div>
+            <div className="flex items-center justify-between border-t border-separator pt-2.5 text-headline font-bold">
+              <span>Total</span>
+              <span className="tabular-nums">{formatPrice(total)}</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <FloatingBar>
+        <Button size="lg" fullWidth haptic={false} className="shadow-lift" onClick={handleSubmit}>
           Payer {formatPrice(total)}
         </Button>
-      </div>
+      </FloatingBar>
     </div>
+  );
+}
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section>
+      <h2 className="px-1 pb-2 text-headline font-semibold">{title}</h2>
+      <div className="divide-y divide-separator overflow-hidden rounded-card bg-surface">
+        {children}
+      </div>
+    </section>
+  );
+}
+
+function Choice({
+  selected,
+  onSelect,
+  icon,
+  title,
+  subtitle,
+}: {
+  selected: boolean;
+  onSelect: () => void;
+  icon: React.ReactNode;
+  title: string;
+  subtitle?: string;
+}) {
+  return (
+    <Pressable
+      onClick={onSelect}
+      haptic={false}
+      scale={0.99}
+      aria-pressed={selected}
+      className="flex w-full items-center gap-3 px-3.5 py-3 text-left"
+    >
+      <span className={selected ? 'text-brand' : 'text-label-3'}>{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-callout font-medium">{title}</span>
+        {subtitle && <span className="block text-subhead text-label-2">{subtitle}</span>}
+      </span>
+      <Check
+        className="size-[1.15rem] shrink-0 text-brand transition-opacity duration-200"
+        style={{ opacity: selected ? 1 : 0 }}
+      />
+    </Pressable>
   );
 }
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between text-ink-500">
+    <div className="flex items-center justify-between text-label-2">
       <span>{label}</span>
-      <span className="font-bold tabular-nums text-ink-900">{value}</span>
+      <span className="font-medium tabular-nums text-label">{value}</span>
     </div>
   );
 }

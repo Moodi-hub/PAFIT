@@ -1,5 +1,6 @@
 import { Bike, Leaf } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
+import { selection } from '@/lib/haptics';
 import type { Mode } from '@/types';
 import { cn } from '@/lib/cn';
 
@@ -9,40 +10,64 @@ const OPTIONS: { mode: Mode; label: string; icon: typeof Bike }[] = [
 ];
 
 /**
- * Bascule entre les deux moitiés de l'application. C'est la pièce centrale de
- * la fusion : un seul compte, un seul panier de navigation, deux univers.
+ * Contrôle segmenté iOS : le curseur glisse d'un segment à l'autre sur un
+ * ressort. C'est la pièce centrale de la fusion — un seul compte, une seule
+ * navigation, deux univers.
  */
-export function ModeSwitch({ onDark = false }: { onDark?: boolean }) {
+export function ModeSwitch({ onGlass = false }: { onGlass?: boolean }) {
   const mode = useAppStore((s) => s.mode);
   const setMode = useAppStore((s) => s.setMode);
+  const index = OPTIONS.findIndex((o) => o.mode === mode);
 
   return (
     <div
       role="tablist"
       aria-label="Type de commande"
       className={cn(
-        'flex w-full rounded-2xl p-1',
-        onDark ? 'bg-white/20' : 'bg-ink-100',
+        'relative flex w-full rounded-pill p-1',
+        onGlass ? 'bg-on-brand/22' : 'bg-fill',
       )}
     >
+      <span
+        aria-hidden="true"
+        className={cn(
+          'absolute inset-y-1 w-[calc(50%-0.25rem)] rounded-pill',
+          onGlass ? 'bg-on-brand' : 'bg-surface',
+        )}
+        style={{
+          left: `calc(0.25rem + ${index} * (50% - 0.25rem))`,
+          transition: 'left var(--duration-snappy) var(--ease-snappy)',
+          boxShadow: '0 1px 3px rgb(0 0 0 / 0.12)',
+        }}
+      />
+
       {OPTIONS.map(({ mode: value, label, icon: Icon }) => {
         const active = mode === value;
         return (
           <button
             key={value}
+            type="button"
             role="tab"
             aria-selected={active}
-            onClick={() => setMode(value)}
+            onClick={() => {
+              if (!active) {
+                selection();
+                setMode(value);
+              }
+            }}
             className={cn(
-              'flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-extrabold transition-all',
+              'relative z-10 flex flex-1 touch-manipulation items-center justify-center gap-1.5',
+              'rounded-pill py-2 text-subhead font-semibold transition-colors duration-200',
               active
-                ? 'bg-white text-brand-700 shadow-sm'
-                : onDark
-                  ? 'text-white/85'
-                  : 'text-ink-500',
+                ? onGlass
+                  ? 'text-brand-strong'
+                  : 'text-label'
+                : onGlass
+                  ? 'text-on-brand/90'
+                  : 'text-label-2',
             )}
           >
-            <Icon className="size-4" />
+            <Icon className="size-4" strokeWidth={2.2} />
             {label}
           </button>
         );

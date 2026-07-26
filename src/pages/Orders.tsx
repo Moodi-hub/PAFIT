@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { Bike, ChevronRight, Leaf, ShoppingBag } from 'lucide-react';
+import { NavBar } from '@/components/layout/NavBar';
 import { Badge } from '@/components/ui/Badge';
+import { Pressable, PressableLink } from '@/components/motion/Pressable';
 import { EmptyState } from '@/pages/Home';
 import { useAppStore, useCartCount, useCartSubtotal } from '@/store/useAppStore';
 import { getRestaurant } from '@/data/restaurants';
+import { selection } from '@/lib/haptics';
 import { DELIVERY_STEPS } from '@/lib/time';
 import { formatPickupWindow, formatPrice, pluralize } from '@/lib/format';
 import { cn } from '@/lib/cn';
@@ -18,92 +20,99 @@ export default function Orders() {
   const cartCount = useCartCount();
   const cartSubtotal = useCartSubtotal();
 
-  const isCurrent = (o: (typeof orders)[number]) =>
-    o.kind === 'delivery' ? o.status !== 'delivered' : o.status === 'reserved';
+  const isCurrent = (order: (typeof orders)[number]) =>
+    order.kind === 'delivery' ? order.status !== 'delivered' : order.status === 'reserved';
 
-  const list = orders.filter((o) => (tab === 'current' ? isCurrent(o) : !isCurrent(o)));
+  const list = orders.filter((order) => (tab === 'current' ? isCurrent(order) : !isCurrent(order)));
   const cartRestaurant = cart.restaurantId ? getRestaurant(cart.restaurantId) : undefined;
 
   return (
-    <div className="pb-6">
-      <header className="sticky top-0 z-20 border-b border-ink-100 bg-white/95 px-4 pb-2 pt-4 backdrop-blur">
-        <h1 className="text-2xl font-black">Commandes</h1>
-        <div className="mt-3 flex gap-2">
-          {(
-            [
-              ['current', 'En cours'],
-              ['history', 'Historique'],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setTab(value)}
-              className={cn(
-                'rounded-full px-3.5 py-2 text-sm font-extrabold transition-colors',
-                tab === value ? 'bg-brand-600 text-white' : 'bg-ink-100 text-ink-700',
-              )}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </header>
+    <div className="pb-tabbar">
+      <NavBar title="Commandes" large />
 
-      {tab === 'current' && cartRestaurant && cartCount > 0 && (
-        <section className="px-4 pt-4">
-          <Link
-            to="/panier"
-            className="flex items-center gap-3 rounded-card border border-dashed border-brand-300 bg-brand-50 p-3"
+      <div className="flex gap-2 px-4 pt-1">
+        {(
+          [
+            ['current', 'En cours'],
+            ['history', 'Historique'],
+          ] as const
+        ).map(([value, label]) => (
+          <Pressable
+            key={value}
+            onClick={() => {
+              selection();
+              setTab(value);
+            }}
+            haptic={false}
+            scale={0.95}
+            aria-pressed={tab === value}
+            className={cn(
+              'rounded-pill px-3.5 py-2 text-subhead font-semibold transition-colors duration-200',
+              tab === value ? 'bg-brand text-on-brand' : 'bg-fill text-label-2',
+            )}
           >
-            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-white">
-              <ShoppingBag className="size-5 text-brand-700" />
+            {label}
+          </Pressable>
+        ))}
+      </div>
+
+      <div className="space-y-3 px-4 pt-3">
+        {tab === 'current' && cartRestaurant && cartCount > 0 && (
+          <PressableLink
+            to="/panier"
+            scale={0.985}
+            className="animate-rise flex items-center gap-3 rounded-card border border-dashed border-separator bg-surface p-3.5"
+          >
+            <span className="grid size-10 shrink-0 place-items-center rounded-pill bg-brand-soft">
+              <ShoppingBag className="size-[1.15rem] text-brand" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-extrabold text-brand-800">
-                Panier en cours · {cartRestaurant.name}
+              <span className="block truncate text-headline font-semibold">
+                Panier · {cartRestaurant.name}
               </span>
-              <span className="block text-xs text-ink-500">
+              <span className="block text-subhead text-label-2">
                 {cartCount} {pluralize(cartCount, 'article', 'articles')} ·{' '}
                 {formatPrice(cartSubtotal)}
               </span>
             </span>
-            <ChevronRight className="size-5 shrink-0 text-brand-700" />
-          </Link>
-        </section>
-      )}
+            <ChevronRight className="size-4 shrink-0 text-label-3" />
+          </PressableLink>
+        )}
 
-      <section className="space-y-3 px-4 pt-4">
         {list.length === 0 ? (
           <EmptyState
             emoji={tab === 'current' ? '🍽️' : '🗂️'}
-            title={
-              tab === 'current' ? 'Aucune commande en cours' : 'Pas encore d’historique'
-            }
-            hint="Vos livraisons et vos paniers anti-gaspi apparaîtront ici."
+            title={tab === 'current' ? 'Rien en cours' : 'Pas encore d’historique'}
+            hint="Vos livraisons et vos paniers apparaîtront ici."
           />
         ) : (
-          list.map((order) => (
-            <Link
+          list.map((order, index) => (
+            <PressableLink
               key={order.id}
-              to={order.kind === 'delivery' ? `/suivi/${order.id}` : `/reservation/${order.id}`}
-              className="flex items-center gap-3 rounded-card bg-white p-3 shadow-card"
+              to={
+                order.kind === 'delivery'
+                  ? `/suivi/${order.id}`
+                  : `/reservation/${order.id}`
+              }
+              scale={0.985}
+              className="animate-rise flex items-center gap-3 rounded-card bg-surface p-3.5 shadow-card"
+              style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
             >
-              <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-ink-100 text-2xl">
+              <span className="grid size-11 shrink-0 place-items-center rounded-[0.9rem] bg-fill text-2xl">
                 {order.emoji}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
                   {order.kind === 'delivery' ? (
-                    <Bike className="size-3.5 text-ink-400" />
+                    <Bike className="size-3.5 shrink-0 text-label-3" />
                   ) : (
-                    <Leaf className="size-3.5 text-brand-600" />
+                    <Leaf className="size-3.5 shrink-0 text-brand" />
                   )}
-                  <span className="truncate font-extrabold">
+                  <span className="truncate text-headline font-semibold">
                     {order.kind === 'delivery' ? order.restaurantName : order.storeName}
                   </span>
                 </span>
-                <span className="block truncate text-sm text-ink-500">
+                <span className="block truncate text-subhead text-label-2">
                   {order.kind === 'delivery'
                     ? DELIVERY_STEPS.find((s) => s.key === order.status)?.label
                     : formatPickupWindow(
@@ -112,23 +121,20 @@ export default function Orders() {
                         order.pickupDayOffset,
                       )}
                 </span>
-                <span className="mt-1 flex items-center gap-2">
-                  <Badge tone={order.kind === 'delivery' ? 'neutral' : 'green'}>
-                    {order.kind === 'delivery' ? 'Livraison' : 'Anti-gaspi'}
-                  </Badge>
+                <span className="mt-1.5 flex items-center gap-2">
                   {order.kind === 'rescue' && order.status === 'collected' && (
-                    <Badge tone="neutral">Récupéré</Badge>
+                    <Badge>Récupéré</Badge>
                   )}
-                  <span className="text-sm font-black tabular-nums">
+                  <span className="text-subhead font-semibold tabular-nums">
                     {formatPrice(order.totalCents)}
                   </span>
                 </span>
               </span>
-              <ChevronRight className="size-5 shrink-0 text-ink-400" />
-            </Link>
+              <ChevronRight className="size-4 shrink-0 text-label-3" />
+            </PressableLink>
           ))
         )}
-      </section>
+      </div>
     </div>
   );
 }

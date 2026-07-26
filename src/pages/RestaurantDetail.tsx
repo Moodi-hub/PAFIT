@@ -1,28 +1,30 @@
-import { useMemo, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
-import { ChevronLeft, Clock, Heart, Info, MapPin, Recycle, Star } from 'lucide-react';
+import { ChevronLeft, Heart, ShoppingBag, Star } from 'lucide-react';
 import { getRestaurant } from '@/data/restaurants';
 import type { MenuItem } from '@/types';
 import { Cover } from '@/components/ui/Cover';
 import { Badge } from '@/components/ui/Badge';
-import { CartBar } from '@/components/layout/BottomNav';
+import { Pressable } from '@/components/motion/Pressable';
+import { FloatingBar } from '@/components/motion/FloatingBar';
 import { ItemSheet } from '@/components/delivery/ItemSheet';
+import { useScreenScroll } from '@/hooks/useScreenScroll';
 import { useAppStore, useCartCount, useCartSubtotal } from '@/store/useAppStore';
-import {
-  formatDistance,
-  formatPrice,
-  formatRating,
-  pluralize,
-} from '@/lib/format';
+import { impact } from '@/lib/haptics';
+import { formatDistance, formatPrice, formatRating, pluralize } from '@/lib/format';
 import { cn } from '@/lib/cn';
+
+const HERO_HEIGHT = 220;
 
 export default function RestaurantDetail() {
   const { restaurantId = '' } = useParams();
   const navigate = useNavigate();
   const restaurant = getRestaurant(restaurantId);
 
+  const headerRef = useRef<HTMLDivElement>(null);
+  useScreenScroll(headerRef, HERO_HEIGHT - 76);
+
   const [openItem, setOpenItem] = useState<MenuItem | null>(null);
-  const [activeSection, setActiveSection] = useState<string | null>(null);
 
   const cartRestaurantId = useAppStore((s) => s.cart.restaurantId);
   const cartCount = useCartCount();
@@ -30,181 +32,191 @@ export default function RestaurantDetail() {
   const isFavorite = useAppStore((s) => s.favoriteRestaurantIds.includes(restaurantId));
   const toggleFavorite = useAppStore((s) => s.toggleFavoriteRestaurant);
 
-  const sections = restaurant?.menu ?? [];
-  const currentSection = activeSection ?? sections[0]?.id ?? null;
-
-  const rescuedCount = useMemo(
-    () =>
-      sections.reduce(
-        (n, section) => n + section.items.filter((i) => i.rescued).length,
-        0,
-      ),
-    [sections],
-  );
-
   if (!restaurant) return <Navigate to="/" replace />;
 
-  const showCartBar = cartCount > 0 && cartRestaurantId === restaurant.id;
+  const showCart = cartCount > 0 && cartRestaurantId === restaurant.id;
 
   return (
-    <div className={cn(!showCartBar && 'pb-4')}>
-      <div className="relative">
-        <Cover
-          emoji={restaurant.emoji}
-          gradient={restaurant.gradient}
-          className="h-44 w-full"
-          emojiClassName="text-7xl"
+    <div ref={headerRef} className="pb-tabbar" style={{ ['--scroll-y' as string]: 0 }}>
+      {/*
+        Bandeau en parallaxe : posé en calque de fond, pas dans le flux. Le
+        décaler par une marge négative déplacerait tout ce qui suit — la fiche
+        prend simplement une marge haute équivalente.
+      */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-x-0 top-0 overflow-hidden"
+        style={{ height: HERO_HEIGHT }}
+      >
+        <div
+          className="absolute inset-0"
+          style={{ transform: 'translate3d(0, calc(var(--scroll-y) * 0.45px), 0)' }}
+        >
+          <Cover
+            emoji={restaurant.emoji}
+            gradient={restaurant.gradient}
+            className="size-full"
+            emojiClassName="text-7xl"
+          />
+        </div>
+      </div>
+
+      {/* Barre translucide qui se révèle quand le bandeau a défilé. */}
+      <header
+        className="pointer-events-none sticky top-0 z-30"
+        style={{ height: 'calc(3.25rem + env(safe-area-inset-top))' }}
+      >
+        <div
+          aria-hidden="true"
+          className="glass absolute inset-0 rounded-none"
+          style={{ opacity: 'var(--nav-progress)' }}
         />
-        <div className="absolute inset-x-0 top-0 flex items-center justify-between p-3">
-          <button
-            type="button"
+        <div
+          className="relative flex items-center gap-2 px-3"
+          style={{ paddingTop: 'calc(0.5rem + env(safe-area-inset-top))' }}
+        >
+          <Pressable
             onClick={() => navigate(-1)}
             aria-label="Retour"
-            className="grid size-10 place-items-center rounded-full bg-white/90 backdrop-blur"
+            scale={0.9}
+            className="glass pointer-events-auto grid size-9 shrink-0 place-items-center rounded-pill text-label"
           >
-            <ChevronLeft className="size-5" />
-          </button>
-          <button
-            type="button"
-            onClick={() => toggleFavorite(restaurant.id)}
+            <ChevronLeft className="size-5" strokeWidth={2.4} />
+          </Pressable>
+
+          <p
+            className="min-w-0 flex-1 truncate text-center text-headline font-semibold"
+            style={{ opacity: 'var(--nav-progress)' }}
+          >
+            {restaurant.name}
+          </p>
+
+          <Pressable
+            onClick={() => {
+              impact(isFavorite ? 'light' : 'medium');
+              toggleFavorite(restaurant.id);
+            }}
             aria-label={isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
             aria-pressed={isFavorite}
-            className="grid size-10 place-items-center rounded-full bg-white/90 backdrop-blur"
+            scale={0.9}
+            haptic={false}
+            className="glass pointer-events-auto grid size-9 shrink-0 place-items-center rounded-pill"
           >
             <Heart
-              className={cn('size-5', isFavorite && 'fill-red-500 text-red-500')}
+              className={cn(
+                'size-[1.15rem] transition-transform duration-300',
+                isFavorite ? 'scale-110 fill-danger text-danger' : 'text-label',
+              )}
             />
-          </button>
+          </Pressable>
         </div>
-      </div>
+      </header>
 
-      <div className="space-y-2 px-4 pt-4">
-        <h1 className="text-2xl font-black leading-tight">{restaurant.name}</h1>
-        <p className="text-sm text-ink-500">
-          {restaurant.cuisines.join(' · ')} · {'€'.repeat(restaurant.priceLevel)}
-        </p>
-
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          <span className="flex items-center gap-1 font-bold">
-            <Star className="size-4 fill-gold-300 text-gold-300" />
-            {formatRating(restaurant.rating)}
-            <span className="font-medium text-ink-400">
-              ({restaurant.reviewCount} avis)
+      {/* Fiche : posée sur le bandeau, comme une feuille qui le recouvre. */}
+      <div
+        className="relative rounded-t-[1.75rem] bg-canvas pt-5"
+        style={{
+          marginTop: `calc(${HERO_HEIGHT - 24}px - 3.25rem - env(safe-area-inset-top))`,
+        }}
+      >
+        <div className="px-5">
+          <h1 className="text-title1 font-bold text-balance">{restaurant.name}</h1>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-subhead text-label-2">
+            <span className="flex items-center gap-1 font-semibold text-label">
+              <Star className="size-3.5 fill-gold text-gold" />
+              {formatRating(restaurant.rating)}
             </span>
-          </span>
-          <span className="flex items-center gap-1 text-ink-500">
-            <Clock className="size-4" />
-            {restaurant.etaMinMinutes}-{restaurant.etaMaxMinutes} min
-          </span>
-          <span className="flex items-center gap-1 text-ink-500">
-            <MapPin className="size-4" />
-            {formatDistance(restaurant.distanceKm)}
-          </span>
+            <span>({restaurant.reviewCount} avis)</span>
+            <span aria-hidden="true">·</span>
+            <span>{restaurant.cuisines.join(', ')}</span>
+          </p>
+          <p className="mt-1.5 text-subhead text-label-2">
+            {restaurant.etaMinMinutes}–{restaurant.etaMaxMinutes} min ·{' '}
+            {formatDistance(restaurant.distanceKm)} ·{' '}
+            {restaurant.deliveryFeeCents === 0 ? (
+              <span className="font-semibold text-brand">Livraison offerte</span>
+            ) : (
+              `Livraison ${formatPrice(restaurant.deliveryFeeCents)}`
+            )}
+          </p>
+
+          {restaurant.promo && (
+            <p className="mt-3 rounded-card bg-gold-soft px-3.5 py-2.5 text-subhead font-semibold text-gold-strong">
+              {restaurant.promo}
+            </p>
+          )}
         </div>
 
-        <div className="flex flex-wrap gap-1.5 pt-1">
-          <Badge tone={restaurant.deliveryFeeCents === 0 ? 'green' : 'neutral'}>
-            {restaurant.deliveryFeeCents === 0
-              ? 'Livraison offerte'
-              : `Livraison ${formatPrice(restaurant.deliveryFeeCents)}`}
-          </Badge>
-          <Badge tone="neutral">Minimum {formatPrice(restaurant.minOrderCents)}</Badge>
-          <Badge tone="neutral">Ouvert jusqu’à {restaurant.openUntil}</Badge>
-          {restaurant.badges.map((b) => (
-            <Badge key={b} tone="neutral">
-              {b}
-            </Badge>
+        {/* Menu : une liste par rubrique, sans navigation intermédiaire. */}
+        <div className="mt-5 space-y-6">
+          {restaurant.menu.map((section) => (
+            <section key={section.id}>
+              <h2 className="px-5 pb-2 text-title3 font-bold">{section.name}</h2>
+              <ul className="mx-4 divide-y divide-separator overflow-hidden rounded-card bg-surface">
+                {section.items.map((item) => (
+                  <li key={item.id}>
+                    <Pressable
+                      onClick={() => setOpenItem(item)}
+                      scale={0.985}
+                      className="flex w-full items-center gap-3 p-3 text-left"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                          <span className="text-headline font-semibold">{item.name}</span>
+                          {item.popular && <Badge tone="gold">Populaire</Badge>}
+                          {item.rescued && <Badge tone="brand">Anti-gaspi</Badge>}
+                        </span>
+                        <span className="mt-0.5 line-clamp-2 block text-subhead text-label-2">
+                          {item.description}
+                        </span>
+                        <span className="mt-1.5 block text-callout font-semibold">
+                          {formatPrice(item.priceCents)}
+                        </span>
+                      </span>
+                      <Cover
+                        emoji={item.emoji}
+                        gradient={restaurant.gradient}
+                        className="size-[4.5rem] shrink-0 rounded-[1.1rem]"
+                        emojiClassName="text-3xl"
+                      />
+                    </Pressable>
+                  </li>
+                ))}
+              </ul>
+            </section>
           ))}
         </div>
-
-        {restaurant.promo && (
-          <div className="flex items-center gap-2 rounded-2xl bg-gold-100 px-3 py-2.5 text-sm font-bold text-gold-600">
-            <Info className="size-4 shrink-0" />
-            {restaurant.promo}
-          </div>
-        )}
-
-        {rescuedCount > 0 && (
-          <div className="flex items-center gap-2 rounded-2xl bg-brand-50 px-3 py-2.5 text-sm font-bold text-brand-800">
-            <Recycle className="size-4 shrink-0" />
-            {rescuedCount}{' '}
-            {pluralize(rescuedCount, 'article anti-gaspi', 'articles anti-gaspi')} à prix
-            réduit dans ce menu
-          </div>
-        )}
       </div>
 
-      {/* Navigation par rubrique du menu. */}
-      <nav className="no-scrollbar sticky top-0 z-20 mt-4 flex gap-2 overflow-x-auto border-b border-ink-100 bg-white/95 px-4 py-2.5 backdrop-blur">
-        {sections.map((section) => (
-          <a
-            key={section.id}
-            href={`#${section.id}`}
-            onClick={() => setActiveSection(section.id)}
-            className={cn(
-              'shrink-0 rounded-full px-3 py-1.5 text-sm font-bold transition-colors',
-              currentSection === section.id
-                ? 'bg-brand-600 text-white'
-                : 'bg-ink-100 text-ink-700',
-            )}
+      {showCart && (
+        <FloatingBar>
+          <Pressable
+            onClick={() => navigate('/panier')}
+            haptic="medium"
+            scale={0.975}
+            className="flex w-full items-center justify-between rounded-pill bg-brand px-5 py-3.5 text-on-brand shadow-lift"
           >
-            {section.name}
-          </a>
-        ))}
-      </nav>
-
-      <div className="divide-y divide-ink-100">
-        {sections.map((section) => (
-          <section key={section.id} id={section.id} className="scroll-mt-14 px-4 py-4">
-            <h2 className="mb-2 text-lg font-extrabold">{section.name}</h2>
-            <ul className="divide-y divide-ink-100">
-              {section.items.map((item) => (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => setOpenItem(item)}
-                    className="flex w-full items-start gap-3 py-3 text-left"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-extrabold">{item.name}</span>
-                        {item.popular && <Badge tone="gold">Populaire</Badge>}
-                        {item.rescued && <Badge tone="green">Anti-gaspi</Badge>}
-                      </span>
-                      <span className="mt-0.5 block text-sm leading-snug text-ink-500">
-                        {item.description}
-                      </span>
-                      <span className="mt-1 block font-black text-ink-900">
-                        {formatPrice(item.priceCents)}
-                      </span>
-                    </span>
-                    <Cover
-                      emoji={item.emoji}
-                      gradient={restaurant.gradient}
-                      className="size-20 shrink-0 rounded-2xl"
-                      emojiClassName="text-3xl"
-                    />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
-      </div>
-
-      {showCartBar && (
-        <CartBar
-          label={`${cartCount} ${pluralize(cartCount, 'article', 'articles')}`}
-          total={formatPrice(subtotal)}
-          onClick={() => navigate('/panier')}
-        />
+            <span className="flex items-center gap-2 text-headline font-semibold">
+              <ShoppingBag className="size-[1.15rem]" strokeWidth={2.2} />
+              Voir le panier
+            </span>
+            <span className="flex items-center gap-2 text-headline font-bold tabular-nums">
+              <span className="rounded-pill bg-on-brand/20 px-2 py-0.5 text-subhead">
+                {cartCount} {pluralize(cartCount, 'article', 'articles')}
+              </span>
+              {formatPrice(subtotal)}
+            </span>
+          </Pressable>
+        </FloatingBar>
       )}
 
-      <ItemSheet
-        item={openItem}
-        restaurant={restaurant}
-        onClose={() => setOpenItem(null)}
-      />
+      {openItem && (
+        <ItemSheet
+          item={openItem}
+          restaurant={restaurant}
+          onClose={() => setOpenItem(null)}
+        />
+      )}
     </div>
   );
 }

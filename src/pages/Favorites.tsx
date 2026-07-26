@@ -1,4 +1,4 @@
-import { PageHeader } from '@/components/layout/PageHeader';
+import { NavBar } from '@/components/layout/NavBar';
 import { RestaurantCard } from '@/components/delivery/RestaurantCard';
 import { BagCard } from '@/components/rescue/BagCard';
 import { EmptyState } from '@/pages/Home';
@@ -14,37 +14,41 @@ export default function Favorites() {
   const bags = SURPRISE_BAGS.filter((b) => favoriteBagIds.includes(b.id));
 
   return (
-    <div className="pb-6">
-      <PageHeader title="Mes favoris" />
+    <div className="pb-tabbar">
+      <NavBar title="Favoris" back />
 
-      {restaurants.length === 0 && bags.length === 0 ? (
-        <div className="px-4 pt-6">
+      <div className="space-y-5 px-4 pt-1">
+        {restaurants.length === 0 && bags.length === 0 ? (
           <EmptyState
             emoji="💚"
-            title="Aucun favori pour l’instant"
+            title="Aucun favori"
             hint="Touchez le cœur sur un restaurant ou un panier pour le retrouver ici."
           />
-        </div>
-      ) : (
-        <>
-          {restaurants.length > 0 && (
-            <section className="space-y-3 px-4 pt-4">
-              <h2 className="text-lg font-extrabold">Restaurants</h2>
-              {restaurants.map((r) => (
-                <RestaurantCard key={r.id} restaurant={r} />
-              ))}
-            </section>
-          )}
-          {bags.length > 0 && (
-            <section className="space-y-3 px-4 pt-5">
-              <h2 className="text-lg font-extrabold">Paniers anti-gaspi</h2>
-              {bags.map((b) => (
-                <BagCard key={b.id} bag={b} />
-              ))}
-            </section>
-          )}
-        </>
-      )}
+        ) : (
+          <>
+            {restaurants.length > 0 && (
+              <section className="space-y-3">
+                <h2 className="px-1 text-headline font-semibold">Restaurants</h2>
+                {restaurants.map((restaurant, index) => (
+                  <RestaurantCard
+                    key={restaurant.id}
+                    restaurant={restaurant}
+                    index={index}
+                  />
+                ))}
+              </section>
+            )}
+            {bags.length > 0 && (
+              <section className="space-y-3">
+                <h2 className="px-1 text-headline font-semibold">Paniers anti-gaspi</h2>
+                {bags.map((bag, index) => (
+                  <BagCard key={bag.id} bag={bag} index={index} />
+                ))}
+              </section>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

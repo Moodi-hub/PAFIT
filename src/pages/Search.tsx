@@ -1,12 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Search as SearchIcon, X } from 'lucide-react';
 import { ModeSwitch } from '@/components/layout/ModeSwitch';
 import { RestaurantCard } from '@/components/delivery/RestaurantCard';
 import { BagCard } from '@/components/rescue/BagCard';
+import { Pressable } from '@/components/motion/Pressable';
 import { EmptyState } from '@/pages/Home';
+import { useScreenScroll } from '@/hooks/useScreenScroll';
 import { RESTAURANTS } from '@/data/restaurants';
 import { SURPRISE_BAGS } from '@/data/bags';
 import { useAppStore } from '@/store/useAppStore';
+import { selection } from '@/lib/haptics';
 import { pluralize } from '@/lib/format';
 
 const SUGGESTIONS = [
@@ -22,18 +25,22 @@ const SUGGESTIONS = [
 /** Recherche unifiée : interroge le catalogue du mode actif. */
 export default function Search() {
   const mode = useAppStore((s) => s.mode);
+  const setMode = useAppStore((s) => s.setMode);
+  const headerRef = useRef<HTMLElement>(null);
+  useScreenScroll(headerRef, 20);
+
   const [query, setQuery] = useState('');
   const normalized = query.trim().toLowerCase();
 
   const restaurants = useMemo(() => {
     if (!normalized) return [];
-    return RESTAURANTS.filter((r) =>
+    return RESTAURANTS.filter((restaurant) =>
       [
-        r.name,
-        ...r.cuisines,
-        ...r.badges,
-        r.promo ?? '',
-        ...r.menu.flatMap((s) => s.items.map((i) => i.name)),
+        restaurant.name,
+        ...restaurant.cuisines,
+        ...restaurant.badges,
+        restaurant.promo ?? '',
+        ...restaurant.menu.flatMap((section) => section.items.map((item) => item.name)),
       ]
         .join(' ')
         .toLowerCase()
@@ -43,8 +50,8 @@ export default function Search() {
 
   const bags = useMemo(() => {
     if (!normalized) return [];
-    return SURPRISE_BAGS.filter((b) =>
-      [b.storeName, b.storeKind, b.title, b.description, ...b.contentHints, ...b.dietTags]
+    return SURPRISE_BAGS.filter((bag) =>
+      [bag.storeName, bag.storeKind, bag.title, bag.description, ...bag.contentHints, ...bag.dietTags]
         .join(' ')
         .toLowerCase()
         .includes(normalized),
@@ -52,113 +59,104 @@ export default function Search() {
   }, [normalized]);
 
   const results = mode === 'delivery' ? restaurants.length : bags.length;
+  const otherCount = mode === 'delivery' ? bags.length : restaurants.length;
 
   return (
-    <div className="pb-6">
-      <header className="sticky top-0 z-20 space-y-3 border-b border-ink-100 bg-white/95 px-4 py-3 backdrop-blur">
-        <div className="flex items-center gap-2 rounded-2xl bg-ink-100 px-3">
-          <SearchIcon className="size-5 shrink-0 text-ink-400" />
-          <input
-            type="search"
-            value={query}
-            autoFocus
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={
-              mode === 'delivery'
-                ? 'Restaurant, plat, cuisine…'
-                : 'Commerce, type de panier…'
-            }
-            className="h-11 flex-1 bg-transparent text-sm font-semibold outline-none placeholder:text-ink-400"
-            aria-label="Rechercher"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery('')}
-              aria-label="Effacer la recherche"
-              className="grid size-7 shrink-0 place-items-center rounded-full bg-white text-ink-500"
-            >
-              <X className="size-4" />
-            </button>
-          )}
+    <div className="pb-tabbar">
+      <header
+        ref={headerRef}
+        className="sticky top-0 z-30"
+        style={{ ['--nav-progress' as string]: 0 }}
+      >
+        <div
+          aria-hidden="true"
+          className="glass absolute inset-0 rounded-none"
+          style={{ opacity: 'var(--nav-progress)' }}
+        />
+        <div
+          className="relative space-y-2.5 px-4 pb-2.5"
+          style={{ paddingTop: 'calc(0.75rem + env(safe-area-inset-top))' }}
+        >
+          <div className="flex items-center gap-2 rounded-pill bg-fill px-3.5">
+            <SearchIcon className="size-[1.15rem] shrink-0 text-label-3" strokeWidth={2.2} />
+            <input
+              type="search"
+              value={query}
+              autoFocus
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={
+                mode === 'delivery' ? 'Restaurant, plat, cuisine' : 'Commerce, panier'
+              }
+              className="h-11 flex-1 bg-transparent text-callout outline-none placeholder:text-label-3"
+              aria-label="Rechercher"
+            />
+            {query && (
+              <Pressable
+                onClick={() => setQuery('')}
+                aria-label="Effacer la recherche"
+                scale={0.88}
+                className="grid size-6 shrink-0 place-items-center rounded-pill bg-label-3/40 text-surface"
+              >
+                <X className="size-3.5" strokeWidth={3} />
+              </Pressable>
+            )}
+          </div>
+          <ModeSwitch />
         </div>
-        <ModeSwitch />
       </header>
 
       {!normalized ? (
-        <section className="px-4 pt-5">
-          <h2 className="font-extrabold">Suggestions</h2>
-          <div className="mt-2 flex flex-wrap gap-2">
+        <section className="px-4 pt-4">
+          <h2 className="px-1 pb-2.5 text-headline font-semibold">Suggestions</h2>
+          <div className="flex flex-wrap gap-2">
             {SUGGESTIONS.map((suggestion) => (
-              <button
+              <Pressable
                 key={suggestion}
-                type="button"
                 onClick={() => setQuery(suggestion)}
-                className="rounded-full bg-ink-100 px-3 py-2 text-sm font-bold text-ink-700"
+                scale={0.94}
+                className="rounded-pill bg-fill px-3.5 py-2 text-subhead font-medium text-label-2"
               >
                 {suggestion}
-              </button>
+              </Pressable>
             ))}
           </div>
         </section>
       ) : (
-        <section className="space-y-3 px-4 pt-4">
-          <p className="text-sm font-bold text-ink-400">
-            {results} {pluralize(results, 'résultat', 'résultats')} pour « {query} »
+        <section className="space-y-3 px-4 pt-3">
+          <p className="px-1 text-subhead text-label-3">
+            {results} {pluralize(results, 'résultat', 'résultats')}
           </p>
 
           {results === 0 ? (
-            <EmptyState
-              emoji="🤔"
-              title="Aucun résultat"
-              hint={
-                mode === 'delivery'
-                  ? 'Essayez un autre terme, ou basculez en mode anti-gaspi.'
-                  : 'Essayez un autre terme, ou basculez en mode livraison.'
-              }
-            />
+            <EmptyState emoji="🤔" title="Aucun résultat" hint="Essayez un autre terme." />
           ) : mode === 'delivery' ? (
-            restaurants.map((r) => <RestaurantCard key={r.id} restaurant={r} />)
+            restaurants.map((restaurant, index) => (
+              <RestaurantCard key={restaurant.id} restaurant={restaurant} index={index} />
+            ))
           ) : (
-            bags.map((b) => <BagCard key={b.id} bag={b} />)
+            bags.map((bag, index) => <BagCard key={bag.id} bag={bag} index={index} />)
           )}
 
-          {/* Passerelle vers l'autre univers quand il a, lui aussi, des réponses. */}
-          {mode === 'delivery' && bags.length > 0 && (
-            <CrossHint
-              text={`${bags.length} ${pluralize(
-                bags.length,
-                'panier anti-gaspi correspond',
-                'paniers anti-gaspi correspondent',
-              )} aussi à votre recherche`}
-            />
-          )}
-          {mode === 'rescue' && restaurants.length > 0 && (
-            <CrossHint
-              text={`${restaurants.length} ${pluralize(
-                restaurants.length,
-                'restaurant livre',
-                'restaurants livrent',
-              )} aussi ce que vous cherchez`}
-            />
+          {/* Passerelle : l'autre univers répond aussi à cette recherche. */}
+          {otherCount > 0 && (
+            <Pressable
+              onClick={() => {
+                selection();
+                setMode(mode === 'delivery' ? 'rescue' : 'delivery');
+              }}
+              haptic={false}
+              scale={0.985}
+              className="w-full rounded-card bg-brand-soft px-4 py-3 text-left text-subhead font-medium text-brand-strong"
+            >
+              {otherCount}{' '}
+              {mode === 'delivery'
+                ? pluralize(otherCount, 'panier anti-gaspi correspond', 'paniers anti-gaspi correspondent')
+                : pluralize(otherCount, 'restaurant livre', 'restaurants livrent')}{' '}
+              aussi — basculer
+            </Pressable>
           )}
         </section>
       )}
     </div>
-  );
-}
-
-function CrossHint({ text }: { text: string }) {
-  const setMode = useAppStore((s) => s.setMode);
-  const mode = useAppStore((s) => s.mode);
-
-  return (
-    <button
-      type="button"
-      onClick={() => setMode(mode === 'delivery' ? 'rescue' : 'delivery')}
-      className="w-full rounded-card border border-dashed border-brand-300 bg-brand-50 px-4 py-3 text-left text-sm font-bold text-brand-800"
-    >
-      {text} → toucher pour basculer
-    </button>
   );
 }

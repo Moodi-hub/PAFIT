@@ -7,6 +7,43 @@ un compte, une carte, un historique de commandes — deux façons de manger.
 La charte reprend le logo fourni : vert dominant, jaune du sac / du mot
 « Eats », blanc.
 
+## Le socle de design
+
+La direction est celle d'une application iOS native : matière, mouvement et
+retour physique priment sur la densité d'information. Tout est concentré dans
+`src/index.css` (jetons) et `src/components/motion/` (primitives), de sorte que
+les écrans se contentent de les assembler.
+
+**Typographie.** Pile système, qui résout vers SF Pro sur iPhone et Mac sans
+télécharger un octet. Échelle iOS complète (`text-large`, `title1`…`micro`),
+avec interlignes et approches appariés à chaque niveau.
+
+**Matériaux.** Un « verre » à trois ingrédients — teinte translucide, flou
+saturé, liseré spéculaire — décliné en `glass`, `glass-strong` et `specular`.
+Réservé à ce qui surplombe du contenu : barre d'onglets, barres de navigation,
+boutons flottants. Les feuilles modales, elles, sont opaques : la lisibilité
+prime.
+
+**Mouvement.** Les courbes sont des ressorts amortis réels (masse, raideur,
+amortissement) échantillonnés en `linear()` CSS, pas des béziers approchés —
+voir `--ease-smooth`, `--ease-snappy`, `--ease-bouncy`, `--ease-sheet`. Elles
+pilotent : la poussée et le retrait d'écran avec parallaxe et voile de
+profondeur, la feuille modale glissable au doigt, le curseur de la barre
+d'onglets, l'enfoncement de chaque élément tactile, l'entrée décalée des
+cartes.
+
+**Haptique.** `src/lib/haptics.ts` expose `impact`, `selection` et `notify`.
+Sur Android, des motifs distincts via l'API Vibration. Sur Safari iOS, qui ne
+l'expose pas, un interrupteur caché déclenche le tap système — toutes les
+intensités rendent alors le même retour, approximation assumée. Ailleurs, les
+appels sont ignorés sans erreur.
+
+**Thèmes.** Clair et sombre, définis par jetons sémantiques. Le sélecteur de
+l'hôte (`data-theme`) l'emporte sur la préférence système dans les deux sens.
+
+Le reste — contenus, logo, libellés, barèmes — est appelé à bouger : il est
+tenu à l'écart du socle, dans `src/data/` et les écrans.
+
 ## Les deux univers
 
 Un sélecteur en haut de l'accueil bascule entre les deux fils, et chacun
@@ -68,7 +105,11 @@ destinée à un hôte qui fournit déjà la page.
 ## Choix techniques
 
 - **React 19 + TypeScript + Vite**, **Tailwind CSS v4** (thème dans
-  `src/index.css`), **React Router**, **Zustand** persisté dans `localStorage`.
+  `src/index.css`), **React Router** (routage par hash), **Zustand** persisté
+  dans `localStorage`.
+- **Aucune bibliothèque d'animation** : les ressorts sont des courbes CSS, et
+  les transitions d'écran un empilement de calques maison qui conserve la
+  position de lecture de chaque écran au retour arrière.
 - **Aucune ressource distante** : pas de police hébergée, pas de tuiles de
   carte, pas d'images. Les vignettes sont des dégradés de marque + emoji, la
   carte est un SVG maison. L'app fonctionne donc hors ligne et sans clé d'API.
@@ -82,11 +123,17 @@ destinée à un hôte qui fournit déjà la page.
 
 ```
 src/
-  components/   layout, ui, delivery, rescue, map, orders
+  index.css     jetons : couleurs, typographie, matériaux, ressorts
+  components/
+    motion/     primitives d'interaction (appui, feuille, transitions)
+    layout/     shell, barre d'onglets, barres de navigation
+    ui/         boutons, badges, pas-à-pas, vignettes
+    delivery/ rescue/ map/ orders/   composants métier
   pages/        un écran par route
   data/         catalogue restaurants et paniers surprise
   store/        état global (panier, commandes, favoris, impact)
-  lib/          formatage, dates, utilitaires
+  hooks/        défilement d'écran, horloge, appui
+  lib/          haptique, formatage, dates, utilitaires
 ```
 
 ## Portée

@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import {
   Bell,
   ChevronRight,
@@ -10,21 +9,22 @@ import {
   Settings,
   Wallet,
 } from 'lucide-react';
-import { Logo } from '@/components/ui/Logo';
-import { ADDRESSES, useAppStore, useImpact } from '@/store/useAppStore';
+import { NavBar } from '@/components/layout/NavBar';
+import { PressableLink, Pressable } from '@/components/motion/Pressable';
+import { useAppStore, useImpact } from '@/store/useAppStore';
 import { formatCo2, formatPrice, pluralize } from '@/lib/format';
 
-const LINKS = [
-  { to: '/profil/impact', label: 'Mon impact anti-gaspi', icon: Leaf },
-  { to: '/profil/favoris', label: 'Mes favoris', icon: Heart },
-  { to: '/profil/adresses', label: 'Mes adresses', icon: MapPin },
+const NAV_LINKS = [
+  { to: '/profil/impact', label: 'Mon impact', icon: Leaf },
+  { to: '/profil/favoris', label: 'Favoris', icon: Heart },
+  { to: '/profil/adresses', label: 'Adresses', icon: MapPin },
 ];
 
-const STATIC_LINKS = [
+const SETTINGS_LINKS = [
   { label: 'Moyens de paiement', icon: CreditCard },
   { label: 'Cagnotte SaveEats', icon: Wallet },
   { label: 'Notifications', icon: Bell },
-  { label: 'Paramètres', icon: Settings },
+  { label: 'Réglages', icon: Settings },
   { label: 'Aide', icon: HelpCircle },
 ];
 
@@ -35,85 +35,85 @@ export default function Profile() {
   );
 
   return (
-    <div className="pb-6">
-      <header className="bg-linear-to-b from-brand-600 to-brand-500 px-4 pb-6 pt-5 text-white">
-        <Logo onDark />
-        <div className="mt-4 flex items-center gap-3">
-          <span className="grid size-14 place-items-center rounded-full bg-white/20 text-2xl font-black">
+    <div className="pb-tabbar">
+      <NavBar title="Profil" large />
+
+      <div className="space-y-5 px-4 pt-1">
+        <div className="flex items-center gap-3.5">
+          <span className="grid size-14 shrink-0 place-items-center rounded-pill bg-brand-soft text-title2 font-bold text-brand">
             M
           </span>
           <div>
-            <p className="text-xl font-black">Bonjour 👋</p>
-            <p className="text-sm text-white/80">Membre SaveEats depuis 2024</p>
+            <p className="text-title3 font-bold">Bonjour</p>
+            <p className="text-subhead text-label-2">Membre depuis 2024</p>
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-2 text-center">
-          <MiniStat value={String(impact.ordersCount)} label="commandes" />
-          <MiniStat value={String(impact.bagsSaved)} label="paniers sauvés" />
-          <MiniStat value={formatCo2(impact.co2SavedGrams)} label="CO₂ évité" />
-        </div>
-      </header>
-
-      <section className="px-4 pt-4">
-        <Link
+        <PressableLink
           to="/profil/impact"
-          className="flex items-center justify-between rounded-card bg-brand-50 p-3.5"
+          scale={0.985}
+          className="block rounded-card bg-brand-soft p-4"
         >
-          <span>
-            <span className="block text-sm font-extrabold text-brand-800">
-              {formatPrice(impact.moneySavedCents)} économisés
-            </span>
-            <span className="block text-xs text-ink-500">
-              grâce à {impact.bagsSaved}{' '}
-              {pluralize(impact.bagsSaved, 'panier sauvé', 'paniers sauvés')}
-            </span>
-          </span>
-          <ChevronRight className="size-5 text-brand-700" />
-        </Link>
-      </section>
+          <p className="text-caption font-semibold uppercase tracking-wide text-brand-strong">
+            Votre impact
+          </p>
+          <div className="mt-2 grid grid-cols-3 gap-2">
+            <Stat value={String(impact.ordersCount)} label="commandes" />
+            <Stat value={String(impact.bagsSaved)} label="paniers sauvés" />
+            <Stat value={formatCo2(impact.co2SavedGrams)} label="CO₂ évité" />
+          </div>
+          <p className="mt-2.5 text-subhead text-label-2">
+            {formatPrice(impact.moneySavedCents)} économisés grâce à{' '}
+            {impact.bagsSaved}{' '}
+            {pluralize(impact.bagsSaved, 'panier sauvé', 'paniers sauvés')}.
+          </p>
+        </PressableLink>
 
-      <section className="mt-4 divide-y divide-ink-100 px-4">
-        {LINKS.map(({ to, label, icon: Icon }) => (
-          <Link key={to} to={to} className="flex items-center gap-3 py-3.5">
-            <Icon className="size-5 text-ink-500" />
-            <span className="flex-1 font-bold">{label}</span>
-            {to === '/profil/favoris' && favorites > 0 && (
-              <span className="rounded-full bg-ink-100 px-2 py-0.5 text-xs font-black">
-                {favorites}
-              </span>
-            )}
-            {to === '/profil/adresses' && (
-              <span className="text-sm text-ink-400">{ADDRESSES.length}</span>
-            )}
-            <ChevronRight className="size-5 text-ink-300" />
-          </Link>
-        ))}
-        {STATIC_LINKS.map(({ label, icon: Icon }) => (
-          <button
-            key={label}
-            type="button"
-            className="flex w-full items-center gap-3 py-3.5 text-left"
-          >
-            <Icon className="size-5 text-ink-500" />
-            <span className="flex-1 font-bold">{label}</span>
-            <ChevronRight className="size-5 text-ink-300" />
-          </button>
-        ))}
-      </section>
+        <section className="divide-y divide-separator overflow-hidden rounded-card bg-surface">
+          {NAV_LINKS.map(({ to, label, icon: Icon }) => (
+            <PressableLink
+              key={to}
+              to={to}
+              scale={0.99}
+              className="flex items-center gap-3 px-3.5 py-3.5"
+            >
+              <Icon className="size-[1.15rem] text-label-2" />
+              <span className="flex-1 text-callout">{label}</span>
+              {to === '/profil/favoris' && favorites > 0 && (
+                <span className="text-subhead text-label-3">{favorites}</span>
+              )}
+              <ChevronRight className="size-4 text-label-3" />
+            </PressableLink>
+          ))}
+        </section>
 
-      <p className="px-4 pt-6 text-center text-xs text-ink-400">
-        SaveEats · démonstration produit — livraison &amp; anti-gaspi réunis
-      </p>
+        <section className="divide-y divide-separator overflow-hidden rounded-card bg-surface">
+          {SETTINGS_LINKS.map(({ label, icon: Icon }) => (
+            <Pressable
+              key={label}
+              scale={0.99}
+              className="flex w-full items-center gap-3 px-3.5 py-3.5 text-left"
+            >
+              <Icon className="size-[1.15rem] text-label-2" />
+              <span className="flex-1 text-callout">{label}</span>
+              <ChevronRight className="size-4 text-label-3" />
+            </Pressable>
+          ))}
+        </section>
+
+        <p className="pt-1 text-center text-caption text-label-3">
+          SaveEats · démonstration produit
+        </p>
+      </div>
     </div>
   );
 }
 
-function MiniStat({ value, label }: { value: string; label: string }) {
+function Stat({ value, label }: { value: string; label: string }) {
   return (
-    <div className="rounded-2xl bg-white/15 px-2 py-2 backdrop-blur">
-      <p className="text-lg font-black tabular-nums">{value}</p>
-      <p className="text-[11px] font-bold text-white/80">{label}</p>
+    <div className="rounded-[1.1rem] bg-surface px-2 py-2.5 text-center">
+      <p className="text-title3 font-bold tabular-nums">{value}</p>
+      <p className="text-micro text-label-2">{label}</p>
     </div>
   );
 }

@@ -1,8 +1,10 @@
-import { Navigate, Link, useParams } from 'react-router-dom';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Bike, Check, MapPin, MessageCircle, Phone, Star } from 'lucide-react';
-import { PageHeader } from '@/components/layout/PageHeader';
+import { NavBar } from '@/components/layout/NavBar';
+import { Button } from '@/components/ui/Button';
+import { Pressable } from '@/components/motion/Pressable';
+import { FloatingBar } from '@/components/motion/FloatingBar';
 import { useAppStore } from '@/store/useAppStore';
-import { getRestaurant } from '@/data/restaurants';
 import { DELIVERY_STEPS, deliveryProgress } from '@/lib/time';
 import { formatDuration, formatPrice } from '@/lib/format';
 import { useNow } from '@/hooks/useNow';
@@ -10,51 +12,48 @@ import { cn } from '@/lib/cn';
 
 export default function OrderTracking() {
   const { orderId = '' } = useParams();
+  const navigate = useNavigate();
   const order = useAppStore((s) => s.orders.find((o) => o.id === orderId));
   const now = useNow(500);
 
   if (!order) return <Navigate to="/commandes" replace />;
-  if (order.kind !== 'delivery') {
-    return <Navigate to={`/reservation/${order.id}`} replace />;
-  }
+  if (order.kind === 'rescue') return <Navigate to={`/reservation/${order.id}`} replace />;
 
-  const restaurant = getRestaurant(order.restaurantId);
   const progress = deliveryProgress(order.placedAt, order.etaMs, now);
-  const remainingMs = Math.max(0, order.placedAt + order.etaMs - now);
+  const remaining = Math.max(0, order.placedAt + order.etaMs - now);
   const delivered = progress >= 1;
 
-  // Le livreur part du restaurant et rejoint la position de l'utilisateur.
-  const from = { x: restaurant?.mapX ?? 30, y: restaurant?.mapY ?? 30 };
-  const to = { x: 50, y: 50 };
-  // Il ne quitte le restaurant qu'à partir de l'étape « récupérée ».
-  const legProgress = Math.max(0, (progress - 0.5) / 0.5);
+  // Le livreur ne quitte le restaurant qu'à partir de l'étape « récupérée ».
+  const from = { x: 26, y: 30 };
+  const to = { x: 62, y: 68 };
+  const leg = Math.max(0, (progress - 0.5) / 0.5);
   const courier = {
-    x: from.x + (to.x - from.x) * legProgress,
-    y: from.y + (to.y - from.y) * legProgress,
+    x: from.x + (to.x - from.x) * leg,
+    y: from.y + (to.y - from.y) * leg,
   };
 
   return (
-    <div className="pb-6">
-      <PageHeader title={delivered ? 'Commande livrée' : 'Suivi de commande'} />
+    <div className="pb-tabbar">
+      <NavBar title={delivered ? 'Commande livrée' : 'Suivi'} back />
 
       {/* Carte de suivi. */}
-      <div className="relative h-56 overflow-hidden bg-brand-50">
+      <div className="relative -mt-[3.75rem] h-64 overflow-hidden bg-brand-soft">
         <svg
           viewBox="0 0 100 100"
           preserveAspectRatio="none"
           className="absolute inset-0 size-full"
           aria-hidden="true"
         >
-          <rect width="100" height="100" fill="#eef4ea" />
+          <rect width="100" height="100" fill="var(--c-brand-soft)" />
           {Array.from({ length: 8 }, (_, i) => (
             <rect
               key={`h${i}`}
               x="0"
               y={i * 13 + 5}
               width="100"
-              height="4"
-              fill="#fff"
-              opacity="0.9"
+              height="3.4"
+              fill="var(--c-surface)"
+              opacity="0.8"
             />
           ))}
           {Array.from({ length: 6 }, (_, i) => (
@@ -62,10 +61,10 @@ export default function OrderTracking() {
               key={`v${i}`}
               x={i * 17 + 6}
               y="0"
-              width="3"
+              width="2.6"
               height="100"
-              fill="#fff"
-              opacity="0.9"
+              fill="var(--c-surface)"
+              opacity="0.8"
             />
           ))}
           <line
@@ -73,186 +72,193 @@ export default function OrderTracking() {
             y1={from.y}
             x2={to.x}
             y2={to.y}
-            stroke="#2A8C2A"
-            strokeWidth="1.2"
-            strokeDasharray="3 2"
-            opacity="0.7"
+            stroke="var(--c-brand)"
+            strokeWidth="1"
+            strokeDasharray="2.5 2"
+            strokeLinecap="round"
+            opacity="0.65"
           />
         </svg>
 
-        {/* Restaurant */}
-        <div
-          className="absolute -translate-x-1/2 -translate-y-1/2"
-          style={{ left: `${from.x}%`, top: `${from.y}%` }}
-        >
-          <span className="grid size-9 place-items-center rounded-full border-2 border-white bg-white text-lg shadow-md">
+        <Pin x={from.x} y={from.y}>
+          <span className="grid size-9 place-items-center rounded-pill bg-surface text-lg shadow-card">
             {order.emoji}
           </span>
-        </div>
+        </Pin>
 
-        {/* Destination */}
-        <div
-          className="absolute -translate-x-1/2 -translate-y-1/2"
-          style={{ left: `${to.x}%`, top: `${to.y}%` }}
-        >
-          <span className="grid size-9 place-items-center rounded-full border-2 border-white bg-brand-600 shadow-md">
-            <MapPin className="size-4 text-white" />
+        <Pin x={to.x} y={to.y}>
+          <span className="relative grid size-9 place-items-center rounded-pill bg-brand shadow-card">
+            <span className="animate-breathe absolute inset-0 rounded-pill bg-brand" />
+            <MapPin className="relative size-4 text-on-brand" />
           </span>
-        </div>
+        </Pin>
 
-        {/* Livreur */}
         {!delivered && (
           <div
-            className="absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-500 ease-linear"
-            style={{ left: `${courier.x}%`, top: `${courier.y}%` }}
+            className="absolute -translate-x-1/2 -translate-y-1/2"
+            style={{
+              left: `${courier.x}%`,
+              top: `${courier.y}%`,
+              transition: 'left 500ms linear, top 500ms linear',
+            }}
           >
-            <span className="grid size-10 place-items-center rounded-full border-2 border-brand-600 bg-white shadow-md">
-              <Bike className="size-5 text-brand-700" />
+            <span className="grid size-11 place-items-center rounded-pill bg-surface shadow-lift ring-2 ring-brand">
+              <Bike className="size-5 text-brand" strokeWidth={2.2} />
             </span>
           </div>
         )}
       </div>
 
-      {/* Bandeau d'estimation. */}
-      <div className="border-b border-ink-100 px-4 py-4">
+      {/* Estimation. */}
+      <div className="relative -mt-5 rounded-t-[1.75rem] bg-canvas px-5 pt-5">
         {delivered ? (
-          <div className="flex items-center gap-3">
-            <span className="animate-pop grid size-12 place-items-center rounded-full bg-brand-600">
-              <Check className="size-7 text-white" />
+          <div className="flex items-center gap-3.5">
+            <span className="animate-pop grid size-12 shrink-0 place-items-center rounded-pill bg-brand">
+              <Check className="size-7 text-on-brand" strokeWidth={2.6} />
             </span>
             <div>
-              <p className="text-xl font-black">Bon appétit !</p>
-              <p className="text-sm text-ink-500">
-                Livrée par {order.courierName} à {order.address}
+              <p className="text-title2 font-bold">Bon appétit</p>
+              <p className="text-subhead text-label-2">
+                Livrée par {order.courierName}
               </p>
             </div>
           </div>
         ) : (
           <>
-            <p className="text-sm font-bold text-ink-500">Arrivée estimée dans</p>
-            <p className="text-3xl font-black tabular-nums">
-              {formatDuration(remainingMs)}
+            <p className="text-subhead text-label-2">Arrivée estimée dans</p>
+            <p className="text-large font-bold tabular-nums">
+              {formatDuration(remaining)}
             </p>
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-ink-100">
+            <div className="mt-3 h-1.5 overflow-hidden rounded-pill bg-fill">
               <div
-                className="h-full rounded-full bg-brand-600 transition-[width] duration-500 ease-linear"
-                style={{ width: `${progress * 100}%` }}
+                className="h-full rounded-pill bg-brand"
+                style={{ width: `${progress * 100}%`, transition: 'width 500ms linear' }}
               />
             </div>
           </>
         )}
-      </div>
 
-      {/* Étapes. */}
-      <ol className="space-y-0 px-4 py-4">
-        {DELIVERY_STEPS.map((step, index) => {
-          const done = progress >= step.at;
-          const current =
-            done &&
-            (index === DELIVERY_STEPS.length - 1 ||
-              progress < DELIVERY_STEPS[index + 1].at);
-          return (
-            <li key={step.key} className="flex gap-3">
-              <div className="flex flex-col items-center">
-                <span
-                  className={cn(
-                    'grid size-6 shrink-0 place-items-center rounded-full border-2 transition-colors',
-                    done
-                      ? 'border-brand-600 bg-brand-600'
-                      : 'border-ink-200 bg-white',
-                  )}
-                >
-                  {done && <Check className="size-3.5 text-white" />}
-                </span>
-                {index < DELIVERY_STEPS.length - 1 && (
+        {/* Étapes. */}
+        <ol className="pt-6">
+          {DELIVERY_STEPS.map((step, index) => {
+            const done = progress >= step.at;
+            const isCurrent =
+              done &&
+              (index === DELIVERY_STEPS.length - 1 ||
+                progress < DELIVERY_STEPS[index + 1].at);
+            const last = index === DELIVERY_STEPS.length - 1;
+            return (
+              <li key={step.key} className="flex gap-3.5">
+                <div className="flex flex-col items-center">
                   <span
                     className={cn(
-                      'w-0.5 flex-1',
-                      progress >= DELIVERY_STEPS[index + 1].at
-                        ? 'bg-brand-600'
-                        : 'bg-ink-200',
+                      'grid size-[1.35rem] shrink-0 place-items-center rounded-pill border-2',
+                      'transition-colors duration-300',
+                      done ? 'border-brand bg-brand' : 'border-separator bg-surface',
                     )}
-                  />
-                )}
-              </div>
-              <div className={cn('pb-5', index === DELIVERY_STEPS.length - 1 && 'pb-0')}>
-                <p
-                  className={cn(
-                    'font-extrabold leading-6',
-                    done ? 'text-ink-900' : 'text-ink-400',
+                  >
+                    {done && <Check className="size-3 text-on-brand" strokeWidth={3.2} />}
+                  </span>
+                  {!last && (
+                    <span
+                      className={cn(
+                        'w-0.5 flex-1 transition-colors duration-500',
+                        progress >= DELIVERY_STEPS[index + 1].at
+                          ? 'bg-brand'
+                          : 'bg-separator',
+                      )}
+                    />
                   )}
-                >
-                  {step.label}
-                </p>
-                {current && !delivered && (
-                  <p className="text-sm text-ink-500">En cours…</p>
-                )}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+                </div>
+                <div className={last ? 'pb-0' : 'pb-5'}>
+                  <p
+                    className={cn(
+                      'text-callout font-semibold leading-[1.35rem]',
+                      done ? 'text-label' : 'text-label-3',
+                    )}
+                  >
+                    {step.label}
+                  </p>
+                  {isCurrent && !delivered && (
+                    <p className="text-subhead text-brand">En cours</p>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
 
-      {/* Livreur. */}
-      <section className="mx-4 flex items-center gap-3 rounded-card bg-ink-50 p-3">
-        <span className="grid size-12 place-items-center rounded-full bg-brand-100 text-xl font-black text-brand-700">
-          {order.courierName.charAt(0)}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="font-extrabold">{order.courierName}</p>
-          <p className="flex items-center gap-1 text-sm text-ink-500">
-            <Star className="size-3.5 fill-gold-300 text-gold-300" />
-            4,9 · {order.courierVehicle}
-          </p>
-        </div>
-        <button
-          type="button"
-          aria-label="Envoyer un message au livreur"
-          className="grid size-10 place-items-center rounded-full bg-white text-ink-700 shadow-sm"
-        >
-          <MessageCircle className="size-5" />
-        </button>
-        <button
-          type="button"
-          aria-label="Appeler le livreur"
-          className="grid size-10 place-items-center rounded-full bg-white text-ink-700 shadow-sm"
-        >
-          <Phone className="size-5" />
-        </button>
-      </section>
-
-      {/* Détail. */}
-      <section className="mt-4 space-y-2 border-t border-ink-100 px-4 pt-4 text-sm">
-        <h2 className="font-extrabold text-ink-900">
-          {order.restaurantName} · {order.lines.length} article
-          {order.lines.length > 1 ? 's' : ''}
-        </h2>
-        {order.lines.map((line) => (
-          <div key={line.lineId} className="flex items-start justify-between gap-3">
-            <span className="text-ink-500">
-              {line.quantity} × {line.name}
-            </span>
-            <span className="shrink-0 font-bold tabular-nums">
-              {formatPrice(line.unitPriceCents * line.quantity)}
-            </span>
+        {/* Livreur. */}
+        <div className="mt-5 flex items-center gap-3 rounded-card bg-surface p-3.5">
+          <span className="grid size-11 shrink-0 place-items-center rounded-pill bg-brand-soft text-headline font-bold text-brand">
+            {order.courierName.charAt(0)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-headline font-semibold">{order.courierName}</p>
+            <p className="flex items-center gap-1 text-subhead text-label-2">
+              <Star className="size-3.5 fill-gold text-gold" />
+              4,9 · {order.courierVehicle}
+            </p>
           </div>
-        ))}
-        <div className="flex items-center justify-between border-t border-ink-100 pt-3 text-base font-black">
-          <span>Total payé</span>
-          <span className="tabular-nums">{formatPrice(order.totalCents)}</span>
+          <Pressable
+            aria-label={`Envoyer un message à ${order.courierName}`}
+            scale={0.9}
+            className="grid size-10 place-items-center rounded-pill bg-fill text-label"
+          >
+            <MessageCircle className="size-[1.15rem]" />
+          </Pressable>
+          <Pressable
+            aria-label={`Appeler ${order.courierName}`}
+            scale={0.9}
+            className="grid size-10 place-items-center rounded-pill bg-fill text-label"
+          >
+            <Phone className="size-[1.15rem]" />
+          </Pressable>
         </div>
-      </section>
+
+        {/* Détail. */}
+        <div className="mt-4 space-y-2 rounded-card bg-surface p-4 text-subhead">
+          <p className="text-headline font-semibold">{order.restaurantName}</p>
+          {order.lines.map((line) => (
+            <div key={line.lineId} className="flex items-start justify-between gap-3">
+              <span className="text-label-2">
+                {line.quantity} × {line.name}
+              </span>
+              <span className="shrink-0 font-medium tabular-nums">
+                {formatPrice(line.unitPriceCents * line.quantity)}
+              </span>
+            </div>
+          ))}
+          <div className="flex items-center justify-between border-t border-separator pt-2.5 text-headline font-bold">
+            <span>Total payé</span>
+            <span className="tabular-nums">{formatPrice(order.totalCents)}</span>
+          </div>
+        </div>
+      </div>
 
       {delivered && (
-        <div className="px-4 pt-5">
-          <Link
-            to={`/restaurant/${order.restaurantId}`}
-            className="flex h-14 w-full items-center justify-center rounded-2xl bg-brand-600 font-bold text-white"
+        <FloatingBar>
+          <Button
+            size="lg"
+            fullWidth
+            className="shadow-lift"
+            onClick={() => navigate(`/restaurant/${order.restaurantId}`)}
           >
             Commander à nouveau
-          </Link>
-        </div>
+          </Button>
+        </FloatingBar>
       )}
+    </div>
+  );
+}
+
+function Pin({ x, y, children }: { x: number; y: number; children: React.ReactNode }) {
+  return (
+    <div
+      className="absolute -translate-x-1/2 -translate-y-1/2"
+      style={{ left: `${x}%`, top: `${y}%` }}
+    >
+      {children}
     </div>
   );
 }
