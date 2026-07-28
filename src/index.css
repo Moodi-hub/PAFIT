@@ -1,0 +1,643 @@
+@import 'tailwindcss';
+
+/* ==================================================================
+   SaveEats — système de design
+   ------------------------------------------------------------------
+   Direction : application iOS native. Typographie système (donc SF Pro
+   sur un iPhone), matériaux translucides « liquid glass », mouvements
+   pilotés par des ressorts amortis, et une densité d'information tenue
+   au strict nécessaire.
+
+   Les couleurs viennent du logo : vert dominant, jaune du sac / du mot
+   « Eats », blanc. Les neutres sont volontairement biaisés vert plutôt
+   que gris purs.
+   ================================================================== */
+
+/* ------------------------------------------------------------------
+   1. Couleurs sémantiques — redéfinies par thème, jamais en dur.
+------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+
+  --c-canvas: #eff1ed;
+  --c-surface: #ffffff;
+  --c-surface-raised: #ffffff;
+  --c-fill: rgb(26 44 32 / 0.055);
+  --c-fill-strong: rgb(26 44 32 / 0.1);
+
+  --c-label: #0d1711;
+  --c-label-2: rgb(26 44 32 / 0.56);
+  --c-label-3: rgb(26 44 32 / 0.32);
+  --c-separator: rgb(26 44 32 / 0.1);
+
+  --c-brand: #2e9e37;
+  --c-brand-strong: #217a2b;
+  --c-brand-soft: #e6f5e5;
+  --c-on-brand: #ffffff;
+
+  --c-gold: #f0b21c;
+  /* Variante lisible du jaune, pour du texte posé sur `gold-soft`. */
+  --c-gold-strong: #8a5a00;
+  --c-gold-soft: #fdf1d2;
+  --c-danger: #d92d20;
+  --c-danger-soft: #fdeceb;
+
+  /* Matériaux : teinte + flou. Le verre laisse passer le contenu. */
+  --glass-tint: rgb(255 255 255 / 0.68);
+  --glass-tint-strong: rgb(255 255 255 / 0.84);
+  --glass-blur: 28px;
+  --glass-edge: rgb(255 255 255 / 0.75);
+  --glass-edge-low: rgb(26 44 32 / 0.06);
+  --glass-shadow: 0 10px 40px -12px rgb(13 23 17 / 0.28);
+
+  --shadow-card: 0 1px 2px rgb(13 23 17 / 0.04), 0 12px 28px -18px rgb(13 23 17 / 0.22);
+  --shadow-lift: 0 18px 48px -20px rgb(13 23 17 / 0.4);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --c-canvas: #0a0d0b;
+    --c-surface: #141a16;
+    --c-surface-raised: #1b231d;
+    --c-fill: rgb(232 245 235 / 0.08);
+    --c-fill-strong: rgb(232 245 235 / 0.14);
+
+    --c-label: #f0f4ef;
+    --c-label-2: rgb(232 245 235 / 0.58);
+    --c-label-3: rgb(232 245 235 / 0.34);
+    --c-separator: rgb(232 245 235 / 0.12);
+
+    --c-brand: #4ecf5c;
+    --c-brand-strong: #6fe07a;
+    --c-brand-soft: rgb(78 207 92 / 0.16);
+    --c-on-brand: #05270c;
+
+    --c-gold: #ffd24a;
+    --c-gold-strong: #ffdf80;
+    --c-gold-soft: rgb(255 210 74 / 0.16);
+    --c-danger: #ff6b5e;
+    --c-danger-soft: rgb(255 107 94 / 0.16);
+
+    --glass-tint: rgb(26 34 28 / 0.66);
+    --glass-tint-strong: rgb(26 34 28 / 0.86);
+    --glass-edge: rgb(255 255 255 / 0.14);
+    --glass-edge-low: rgb(0 0 0 / 0.4);
+    --glass-shadow: 0 10px 40px -12px rgb(0 0 0 / 0.6);
+
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 28px -18px rgb(0 0 0 / 0.6);
+    --shadow-lift: 0 18px 48px -20px rgb(0 0 0 / 0.75);
+  }
+}
+
+/* Le sélecteur de thème de l'hôte doit gagner dans les deux sens. */
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --c-canvas: #eff1ed;
+  --c-surface: #ffffff;
+  --c-surface-raised: #ffffff;
+  --c-fill: rgb(26 44 32 / 0.055);
+  --c-fill-strong: rgb(26 44 32 / 0.1);
+
+  --c-label: #0d1711;
+  --c-label-2: rgb(26 44 32 / 0.56);
+  --c-label-3: rgb(26 44 32 / 0.32);
+  --c-separator: rgb(26 44 32 / 0.1);
+
+  --c-brand: #2e9e37;
+  --c-brand-strong: #217a2b;
+  --c-brand-soft: #e6f5e5;
+  --c-on-brand: #ffffff;
+
+  --c-gold: #f0b21c;
+  --c-gold-strong: #8a5a00;
+  --c-gold-soft: #fdf1d2;
+  --c-danger: #d92d20;
+  --c-danger-soft: #fdeceb;
+
+  --glass-tint: rgb(255 255 255 / 0.68);
+  --glass-tint-strong: rgb(255 255 255 / 0.84);
+  --glass-edge: rgb(255 255 255 / 0.75);
+  --glass-edge-low: rgb(26 44 32 / 0.06);
+  --glass-shadow: 0 10px 40px -12px rgb(13 23 17 / 0.28);
+
+  --shadow-card: 0 1px 2px rgb(13 23 17 / 0.04), 0 12px 28px -18px rgb(13 23 17 / 0.22);
+  --shadow-lift: 0 18px 48px -20px rgb(13 23 17 / 0.4);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --c-canvas: #0a0d0b;
+  --c-surface: #141a16;
+  --c-surface-raised: #1b231d;
+  --c-fill: rgb(232 245 235 / 0.08);
+  --c-fill-strong: rgb(232 245 235 / 0.14);
+
+  --c-label: #f0f4ef;
+  --c-label-2: rgb(232 245 235 / 0.58);
+  --c-label-3: rgb(232 245 235 / 0.34);
+  --c-separator: rgb(232 245 235 / 0.12);
+
+  --c-brand: #4ecf5c;
+  --c-brand-strong: #6fe07a;
+  --c-brand-soft: rgb(78 207 92 / 0.16);
+  --c-on-brand: #05270c;
+
+  --c-gold: #ffd24a;
+  --c-gold-strong: #ffdf80;
+  --c-gold-soft: rgb(255 210 74 / 0.16);
+  --c-danger: #ff6b5e;
+  --c-danger-soft: rgb(255 107 94 / 0.16);
+
+  --glass-tint: rgb(26 34 28 / 0.66);
+  --glass-tint-strong: rgb(26 34 28 / 0.86);
+  --glass-edge: rgb(255 255 255 / 0.14);
+  --glass-edge-low: rgb(0 0 0 / 0.4);
+  --glass-shadow: 0 10px 40px -12px rgb(0 0 0 / 0.6);
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 28px -18px rgb(0 0 0 / 0.6);
+  --shadow-lift: 0 18px 48px -20px rgb(0 0 0 / 0.75);
+}
+
+/* ------------------------------------------------------------------
+   2. Thème Tailwind — utilitaires dérivés des jetons ci-dessus.
+------------------------------------------------------------------- */
+@theme inline {
+  /*
+   * Pile système : sur iPhone et Mac elle résout vers SF Pro, la vraie
+   * police d'Apple, sans télécharger le moindre octet. Ailleurs, elle
+   * retombe sur l'équivalent natif de la plateforme.
+   */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text',
+    'Segoe UI', Roboto, 'Helvetica Neue', system-ui, sans-serif;
+  --font-display:
+    -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI Variable Display',
+    'Segoe UI', Roboto, 'Helvetica Neue', system-ui, sans-serif;
+
+  /* Échelle typographique iOS, en rem. */
+  --text-large: 2.125rem;
+  --text-large--line-height: 2.5rem;
+  --text-large--letter-spacing: -0.028em;
+  --text-title1: 1.75rem;
+  --text-title1--line-height: 2.125rem;
+  --text-title1--letter-spacing: -0.024em;
+  --text-title2: 1.375rem;
+  --text-title2--line-height: 1.75rem;
+  --text-title2--letter-spacing: -0.019em;
+  --text-title3: 1.25rem;
+  --text-title3--line-height: 1.5625rem;
+  --text-title3--letter-spacing: -0.014em;
+  --text-headline: 1.0625rem;
+  --text-headline--line-height: 1.375rem;
+  --text-headline--letter-spacing: -0.012em;
+  --text-body: 1.0625rem;
+  --text-body--line-height: 1.4375rem;
+  --text-body--letter-spacing: -0.011em;
+  --text-callout: 1rem;
+  --text-callout--line-height: 1.3125rem;
+  --text-callout--letter-spacing: -0.009em;
+  --text-subhead: 0.9375rem;
+  --text-subhead--line-height: 1.25rem;
+  --text-subhead--letter-spacing: -0.006em;
+  --text-foot: 0.8125rem;
+  --text-foot--line-height: 1.125rem;
+  --text-foot--letter-spacing: -0.001em;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-caption--letter-spacing: 0;
+  --text-micro: 0.6875rem;
+  --text-micro--line-height: 0.8125rem;
+  --text-micro--letter-spacing: 0.004em;
+
+  --color-canvas: var(--c-canvas);
+  --color-surface: var(--c-surface);
+  --color-raised: var(--c-surface-raised);
+  --color-fill: var(--c-fill);
+  --color-fill-strong: var(--c-fill-strong);
+  --color-label: var(--c-label);
+  --color-label-2: var(--c-label-2);
+  --color-label-3: var(--c-label-3);
+  --color-separator: var(--c-separator);
+  --color-brand: var(--c-brand);
+  --color-brand-strong: var(--c-brand-strong);
+  --color-brand-soft: var(--c-brand-soft);
+  --color-on-brand: var(--c-on-brand);
+  --color-gold: var(--c-gold);
+  --color-gold-strong: var(--c-gold-strong);
+  --color-gold-soft: var(--c-gold-soft);
+  --color-danger: var(--c-danger);
+  --color-danger-soft: var(--c-danger-soft);
+
+  --radius-card: 1.375rem;
+  --radius-sheet: 2.5rem;
+  --radius-pill: 999px;
+
+  --shadow-card: var(--shadow-card);
+  --shadow-lift: var(--shadow-lift);
+  --shadow-glass: var(--glass-shadow);
+
+  /*
+   * Ressorts amortis échantillonnés en `linear()` (masse 1) : on obtient
+   * le dépassement et la décélération d'un ressort UIKit, en CSS pur.
+   */
+  --ease-smooth: linear(0, 0.0129, 0.0465, 0.094, 0.1504, 0.2118, 0.2754, 0.3389, 0.4008, 0.4601, 0.516, 0.5681, 0.6162, 0.6602, 0.7002, 0.7364, 0.7689, 0.7979, 0.8238, 0.8467, 0.867, 0.8848, 0.9005, 0.9142, 0.9262, 0.9366, 0.9457, 0.9535, 0.9603, 0.9662, 0.9712, 0.9756, 0.9793, 0.9825, 0.9852, 0.9875, 0.9895, 0.9912, 0.9926, 0.9938, 0.9948, 0.9957, 0.9964);
+  --ease-snappy: linear(0, 0.0229, 0.0819, 0.1642, 0.2598, 0.3608, 0.4612, 0.5569, 0.645, 0.7239, 0.7927, 0.8511, 0.8997, 0.939, 0.97, 0.9935, 1.0108, 1.0227, 1.0303, 1.0345, 1.036, 1.0355, 1.0336, 1.0308, 1.0274, 1.0238, 1.0202, 1.0167, 1.0134, 1.0105, 1.008, 1.0058, 1.0039, 1.0025, 1.0013, 1.0004, 0.9997, 0.9993, 0.999, 0.9988, 0.9987, 0.9987, 0.9988);
+  --ease-bouncy: linear(0, 0.0506, 0.1779, 0.3484, 0.5336, 0.7115, 0.8672, 0.992, 1.0826, 1.1399, 1.1677, 1.1716, 1.158, 1.1331, 1.1024, 1.0705, 1.0407, 1.0154, 0.9958, 0.982, 0.9738, 0.9704, 0.9709, 0.9739, 0.9787, 0.9841, 0.9895, 0.9945, 0.9985, 1.0016, 1.0037, 1.0048, 1.0051, 1.0049, 1.0043, 1.0034, 1.0024, 1.0015, 1.0007, 1.0001, 0.9996, 0.9993, 0.9991);
+  --ease-sheet: linear(0, 0.0143, 0.0515, 0.104, 0.1662, 0.2337, 0.303, 0.3719, 0.4386, 0.5019, 0.561, 0.6154, 0.6651, 0.7099, 0.7501, 0.7858, 0.8173, 0.845, 0.8691, 0.89, 0.9081, 0.9236, 0.9368, 0.948, 0.9576, 0.9655, 0.9722, 0.9778, 0.9824, 0.9862, 0.9893, 0.9919, 0.9939, 0.9955, 0.9968, 0.9978, 0.9986, 0.9992, 0.9997, 1, 1.0003, 1.0005, 1.0006);
+  /* Ressort très raide : relâchement d'un appui, bascule d'un contrôle. */
+  --ease-press: linear(0, 0.0323, 0.115, 0.229, 0.3586, 0.4916, 0.6189, 0.7341, 0.8337, 0.9159, 0.9804, 1.0282, 1.061, 1.081, 1.0904, 1.0917, 1.087, 1.0783, 1.0672, 1.055, 1.0429, 1.0315, 1.0213, 1.0127, 1.0056, 1.0002, 0.9963, 0.9937, 0.9922, 0.9916, 0.9916, 0.9922, 0.9931, 0.9942, 0.9953, 0.9964, 0.9974, 0.9983, 0.9991, 0.9997, 1.0001);
+  /* Arrivée d'un élément : dépassement net mais bref. */
+  --ease-entrance: linear(0, 0.0254, 0.0906, 0.1814, 0.2865, 0.3967, 0.5053, 0.6076, 0.7004, 0.7819, 0.8512, 0.9084, 0.9542, 0.9895, 1.0155, 1.0335, 1.0449, 1.051, 1.0529, 1.0518, 1.0485, 1.0437, 1.0382, 1.0324, 1.0266, 1.0212, 1.0162, 1.0119, 1.0081, 1.0051, 1.0026, 1.0007, 0.9993, 0.9983, 0.9977, 0.9973, 0.9972, 0.9972, 0.9974, 0.9977, 0.998);
+
+  /*
+   * Courbes non élastiques, pour ce qui ne doit pas rebondir :
+   *  - `out` : décélération franche, la référence des micro-transitions ;
+   *  - `exit` : accélération, ce qui part ne s'attarde pas ;
+   *  - `glide` : accélère et décélère doucement, pour les valeurs
+   *    continues (position d'un livreur, barre de progression) qui,
+   *    en `linear`, donnent une impression de sprite qui glisse.
+   */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 0.68);
+  --ease-glide: cubic-bezier(0.5, 0, 0.35, 1);
+
+  /*
+   * Durées par rôle. Elles sont volontairement inégales : ce qui arrive
+   * prend son temps, ce qui part s'efface plus vite, et les micro-retours
+   * sont presque instantanés. Une durée unique partout est la première
+   * cause d'un mouvement qui paraît mécanique.
+   */
+  --duration-micro: 180ms;
+  --duration-control: 260ms;
+  --duration-entrance: 440ms;
+  --duration-screen-in: 460ms;
+  --duration-screen-out: 340ms;
+  --duration-sheet-in: 520ms;
+  --duration-sheet-out: 260ms;
+
+  --duration-smooth: 460ms;
+  --duration-snappy: 400ms;
+  --duration-bouncy: 620ms;
+  --duration-sheet: 520ms;
+}
+
+/* ------------------------------------------------------------------
+   3. Base
+------------------------------------------------------------------- */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-canvas text-label font-sans text-body antialiased;
+    font-synthesis-weight: none;
+    /* Rien ne doit rebondir derrière l'app : le scroll vit dans le shell. */
+    overscroll-behavior: none;
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Le focus reste visible, mais discret et arrondi comme le reste. */
+  :focus-visible {
+    outline: 2px solid var(--c-brand);
+    outline-offset: 2px;
+    border-radius: 0.5rem;
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------
+   4. Matériaux — le « verre » de l'interface.
+------------------------------------------------------------------- */
+
+/*
+ * Verre standard : barres, en-têtes, contrôles flottants. Le liseré clair
+ * en haut et l'ombre portée simulent l'épaisseur et la réfraction.
+ */
+@utility glass {
+  background-color: var(--glass-tint);
+  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-edge),
+    inset 0 -1px 0 0 var(--glass-edge-low),
+    var(--glass-shadow);
+}
+
+/* Verre opaque, quand le contenu dessous doit rester lisible. */
+@utility glass-strong {
+  background-color: var(--glass-tint-strong);
+  backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(180%);
+  box-shadow:
+    inset 0 1px 0 0 var(--glass-edge),
+    inset 0 -1px 0 0 var(--glass-edge-low);
+}
+
+/* Reflet spéculaire discret, appliqué en surcouche d'un élément arrondi. */
+@utility specular {
+  position: relative;
+  isolation: isolate;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(
+      160deg,
+      rgb(255 255 255 / 0.28) 0%,
+      rgb(255 255 255 / 0.06) 34%,
+      transparent 62%
+    );
+    z-index: 1;
+  }
+}
+
+@layer components {
+  /*
+   * Shell « téléphone ». La hauteur est définie (et non un simple
+   * `min-height`) pour que les écrans plein cadre — la carte — puissent
+   * résoudre leur `height: 100%`.
+   */
+  .app-shell {
+    @apply relative mx-auto flex h-dvh w-full max-w-[440px] flex-col overflow-hidden bg-canvas;
+    @apply sm:h-[880px] sm:max-h-[94dvh] sm:rounded-[3rem] sm:shadow-lift;
+  }
+
+  /* Marge basse laissant respirer le contenu au-dessus de la barre flottante. */
+  .pb-tabbar {
+    padding-bottom: calc(5.75rem + env(safe-area-inset-bottom));
+  }
+
+  /*
+   * Présentation modale : la scène recule et s'arrondit derrière la feuille,
+   * comme une pile de cartes iOS. Piloté par `:has()`, donc aucun état à
+   * partager entre la feuille et le shell.
+   */
+  .app-stage {
+    transform-origin: top center;
+    /* Le recul et l'arrondi ne progressent pas du même pas : les coins se
+       forment plus vite que la scène ne s'éloigne. */
+    transition:
+      transform var(--duration-sheet-in) var(--ease-sheet),
+      border-radius 300ms var(--ease-out);
+  }
+
+  .app-shell:has([data-sheet-open]) .app-stage {
+    transform: scale(0.93) translateY(0.75rem);
+    border-radius: 1.75rem;
+  }
+}
+
+/* ------------------------------------------------------------------
+   5. Mouvement
+   ------------------------------------------------------------------
+   Principe : une animation paraît mécanique quand toutes ses propriétés
+   avancent au même rythme. Ici l'opacité est systématiquement décalée du
+   déplacement — elle se règle dans la première moitié, la géométrie
+   continue ensuite. Le mouvement se « pose » au lieu de s'arrêter net.
+------------------------------------------------------------------- */
+@keyframes se-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.972);
+  }
+  42% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Variante des rails horizontaux : l'élément arrive par le côté. */
+@keyframes se-slide-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(22px, 0, 0) scale(0.97);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes se-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Apparition marquée : l'échelle dépasse, l'opacité est déjà réglée. */
+@keyframes se-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Secondaire : suit un élément parent avec un léger retard propre. */
+@keyframes se-lag {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Le livreur n'avance jamais tout à fait droit. */
+@keyframes se-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2.5deg);
+  }
+  50% {
+    transform: translateY(-3px) rotate(2.5deg);
+  }
+}
+
+/*
+ * Poussée d'écran, façon navigation iOS : l'écran entrant glisse depuis la
+ * droite pendant que le sortant recule d'un quart, en parallaxe, sous un
+ * voile. L'assombrissement passe par un calque et non par un `filter`, bien
+ * moins coûteux à animer sur mobile.
+ */
+@keyframes se-push-in {
+  from {
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/*
+ * L'écran qui recule ne fait pas que glisser : il s'éloigne légèrement. Sans
+ * ce changement d'échelle, les deux plans avancent au même rythme et la
+ * navigation se lit comme deux panneaux qui coulissent.
+ */
+@keyframes se-push-out {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(-22%, 0, 0) scale(0.94);
+  }
+}
+
+@keyframes se-pop-in {
+  from {
+    transform: translate3d(-22%, 0, 0) scale(0.94);
+  }
+  to {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes se-pop-out {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+/* Changement d'onglet : pas de glissement, un fondu court avec un léger
+   rapprochement — assez pour marquer l'arrivée, pas assez pour distraire. */
+@keyframes se-tab-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  55% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes se-tab-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes se-sheet-in {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes se-shimmer {
+  from {
+    background-position: -140% 0;
+  }
+  to {
+    background-position: 240% 0;
+  }
+}
+
+/*
+ * Halo qui respire. Volontairement asymétrique : l'expansion est plus lente
+ * que le retour, sinon la pulsation bat comme un métronome.
+ */
+@keyframes se-breathe {
+  0% {
+    opacity: 0.38;
+    transform: scale(1);
+  }
+  62% {
+    opacity: 0.05;
+    transform: scale(1.8);
+  }
+  63% {
+    opacity: 0;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0.38;
+    transform: scale(1);
+  }
+}
+
+.animate-rise {
+  animation: se-rise var(--duration-entrance) var(--ease-entrance) both;
+}
+
+.animate-slide-in {
+  animation: se-slide-in var(--duration-entrance) var(--ease-entrance) both;
+}
+
+.animate-lag {
+  animation: se-lag 380ms var(--ease-out) both;
+}
+
+.animate-fade {
+  animation: se-fade var(--duration-control) var(--ease-out) both;
+}
+
+.animate-pop {
+  animation: se-pop 520ms var(--ease-bouncy) both;
+}
+
+.animate-breathe {
+  animation: se-breathe 2.6s cubic-bezier(0.32, 0, 0.24, 1) infinite;
+}
+
+.animate-bob {
+  animation: se-bob 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}

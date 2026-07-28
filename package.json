@@ -1,0 +1,33 @@
+{
+  "name": "saveeats",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "SaveEats — livraison de repas + sauvetage de paniers anti-gaspi dans une seule app.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "lint": "tsc -b --noEmit",
+    "build:single": "SINGLE_FILE=1 vite build",
+    "build:artifact": "npm run build:single && node scripts/make-artifact.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "^0.548.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-router-dom": "^7.18.1",
+    "zustand": "^5.0.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.16",
+    "@types/node": "^24.13.3",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "@vitejs/plugin-react": "^5.1.0",
+    "tailwindcss": "^4.1.16",
+    "typescript": "^5.9.3",
+    "vite": "^7.1.12",
+    "vite-plugin-singlefile": "^2.3.3"
+  }
+}
