@@ -17,7 +17,8 @@ brain), write to that collection with `db_write`, without asking:
 1. One journal entry, path `thoughts/log-YYYY-MM-DD-<short-topic>`:
    `{kind:"log", parent:<id>, at:"YYYY-MM-DD HH:MM", title:<≤40 chars>, text:<one line per fact: what was decided, built, fixed, why, what is next>}`
 2. Optionally, one document per open action, path `thoughts/todo-YYYY-MM-DD-<topic>`:
-   `{kind:"todo", parent:<id>, at, title, text, done:false}`.
+   `{kind:"todo", parent:<id>, at, title, text, done:false, due?:"YYYY-MM-DD"}`.
+   With `due`, Today shows a countdown (due today, in N days, overdue).
    Mark finished ones `done:true` (read the doc first: writes need `ifVersion`).
 
 `parent` must be an existing id, so the entry lands in the right city or room:

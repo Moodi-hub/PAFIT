@@ -161,7 +161,7 @@ h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.025em;text-wrap:balance}
  <button class="btn hot" id="retry" hidden>Try again</button>
 </div>
 
-<canvas id="world" aria-label="3D continent of Moodi's second brain. Drag to look around, scroll or pinch to zoom, click a city to fly there, click a building to open its room."></canvas>
+<canvas id="world" aria-label="3D continent of Moodi's second brain. Drag to look around, right-drag, shift-drag or two fingers to move, scroll or pinch to zoom, click a city to fly there, click a building to open its room."></canvas>
 <canvas id="ink" aria-hidden="true"></canvas>
 
 <header class="top">
@@ -188,6 +188,7 @@ h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.025em;text-wrap:balance}
   <textarea id="pText" maxlength="400" required placeholder="An idea, a decision, a person, a goal…"></textarea>
   <label for="pParent">Grows beside</label>
   <select id="pParent"></select>
+  <small id="pWhy" aria-live="polite"></small>
   <div class="status" id="pStore"></div>
   <div class="row"><button type="button" class="btn line" data-close>Cancel</button><button class="btn hot" type="submit">Plant it</button></div>
  </form>
@@ -214,7 +215,7 @@ h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.025em;text-wrap:balance}
   <p class="lead">One metropolis at the heart, seven cities on the horizon, each built in its own style: what you build, who you love, what you sense, how you train, how you think, how your week runs, and where you come from. Every work session with Claude is filed into the right city.</p>
   <div class="stats" id="stats"></div>
   <button class="btn hot enter" id="enter">Enter your mind</button>
-  <small>Drag to look around · scroll or pinch to zoom · click a city to fly there · press / to search</small>
+  <small>Drag to turn · right-drag, two fingers or WASD to move · scroll or pinch to zoom · click a city to fly there · / to search</small>
  </div>
 </section>
 
@@ -396,7 +397,11 @@ function nowLines(){
  if(dt>=15&&dt<=20)L.push(['clock','Payday window is open (15th–20th).','payday']);
  else{const to=dt<15?15-dt:new Date(n.getFullYear(),n.getMonth()+1,15).getDate()+(new Date(n.getFullYear(),n.getMonth()+1,0).getDate()-dt);L.push(['clock',`${to} days to the payday window.`,'payday'])}
  L.push(['library',h<12?'Morning: create first, the highest-leverage task.':h<18?'Afternoon: fill. Read, learn, exchange.':'Evening: empty. Write, plan tomorrow’s one thing.','deep']);
- TODOS.forEach(t=>L.push([t.d,t.text,t.id]));
+ const day0=new Date(n.getFullYear(),n.getMonth(),n.getDate());
+ [...TODOS].sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')).forEach(t=>{let tx=t.text;
+  if(t.due){const [y,m,d]=t.due.split('-').map(Number),k=Math.round((new Date(y,m-1,d)-day0)/864e5);
+   tx+=k<0?` · overdue by ${-k} day${k===-1?'':'s'}`:k===0?' · due today':k===1?' · due tomorrow':` · due in ${k} days`}
+  L.push([t.d,tx,t.id])});
  return L;
 }
 function renderToday(){
@@ -473,6 +478,7 @@ sunL.shadow.bias=-.0005;sunL.shadow.normalBias=1.2;scene.add(sunL);scene.add(sun
 const hemi=new T.HemisphereLight(lin('#a28ce0'),lin('#d48a6a'),1.05);scene.add(hemi);
 
 /* ---- post: bloom, filmic tone, then the comic pass: ink lines, halftone, misregistration ---- */
+const RESERVE=.2;
 let composer=null,bloom=null,smaaPass=null,comic=null,lookPass=null;
 const COMIC=`
 uniform vec3 uInk;uniform float uPx;uniform float uDot;uniform float uOn;
@@ -522,9 +528,9 @@ const RAMP=(()=>{const t=new T.DataTexture(new Uint8Array([70,130,200,255]),4,1,
 const toon=o=>new T.MeshToonMaterial({gradientMap:RAMP,...o});
 
 /* ---- the sea: deep SaveEats green, sunset glitter ---- */
-const waterMat=new T.ShaderMaterial({uniforms:{...U,uFog:{value:FOG},uDen:{value:.000062}},
+const waterMat=new T.ShaderMaterial({uniforms:{...U,uFog:{value:FOG},uDen:{value:.000062},uLift:{value:0}},
  vertexShader:`varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
- fragmentShader:`uniform vec3 uSun;uniform float uTime;uniform vec3 uFog;uniform float uDen;varying vec3 vW;${SKYFN}
+ fragmentShader:`uniform vec3 uSun;uniform float uTime;uniform vec3 uFog;uniform float uDen;uniform float uLift;varying vec3 vW;${SKYFN}
  void main(){
   vec2 p=vW.xz;float t=uTime;
   vec2 g=vec2(cos(p.x*.011+t*.5),cos(p.y*.009-t*.4))*.05;
@@ -537,11 +543,13 @@ const waterMat=new T.ShaderMaterial({uniforms:{...U,uFog:{value:FOG},uDen:{value
   float fr=.04+.96*pow(1.-max(dot(n,v),0.),5.);
   vec3 base=toLin(vec3(.06,.2,.17));
   vec3 c=mix(base,skyCol(r,uSun,uTime),fr*.9);
+  c=mix(c,toLin(vec3(.22,.56,.55))*.9+skyCol(vec3(r.x,.25,r.z),uSun,uTime)*.35,uLift);
   float sp=pow(max(dot(r,uSun),0.),180.)*4.+pow(max(dot(r,uSun),0.),18.)*.25;
   c+=toLin(vec3(1.,.78,.45))*sp;
   float fo=1.-exp(-pow(uDen*dist,2.));
   c=mix(c,uFog,fo);
   gl_FragColor=vec4(c,1.);}`});
+const riverMat=waterMat.clone();riverMat.uniforms={...waterMat.uniforms,uLift:{value:.45}};
 const water=new T.Mesh(new T.PlaneGeometry(90000,90000),waterMat);water.rotation.x=-Math.PI/2;scene.add(water);
 
 /* ---- district styles ---- */
@@ -699,14 +707,42 @@ function cityGeo(C){
 let ROADS=[];// polylines [[x,z],...]
 function distRoad(x,z){let best=1e9;for(const R of ROADS){if(x<R.bx0||x>R.bx1||z<R.bz0||z>R.bz1)continue;const p=R.p;
  for(let i=0;i<p.length-1;i++){const ax=p[i][0],az=p[i][1],bx=p[i+1][0],bz=p[i+1][1],dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz;let t=((x-ax)*dx+(z-az)*dz)/l2;t=t<0?0:t>1?1:t;const ex=ax+dx*t-x,ez=az+dz*t-z,d=ex*ex+ez*ez;if(d<best)best=d}}return Math.sqrt(best)}
+/* ---- rivers: from the far ranges, between the cities, past the metropolis, into the sea ---- */
+const RIV_SPEC=[[[.22,10500],[.2,7000],[.24,5200],[.2,3000],[.32,1700],[.95,1300],[1.6,1500],[2.3,2200],[2.7,3000],[2.85,3900]],
+ [[-1.12,10000],[-1.1,7000],[-1.11,4400],[-1.15,3000],[-1.5,2300],[-2.0,2300],[-2.5,2600],[-2.8,3200],[-2.95,4100]]];
+let RIVERS=[],RCH=[];
+function planRivers(){
+ RIVERS=[];RCH=[];const A0=SUN_AZ+Math.PI;
+ RIV_SPEC.forEach((spec,ri)=>{const cp=spec.map(([o,r])=>[Math.cos(A0+o)*r,Math.sin(A0+o)*r]),pts=[];
+  for(let i=0;i<cp.length-1;i++){const p0=cp[Math.max(0,i-1)],p1=cp[i],p2=cp[i+1],p3=cp[Math.min(cp.length-1,i+2)],L=Math.hypot(p2[0]-p1[0],p2[1]-p1[1]),n=Math.max(4,Math.round(L/70));
+   for(let k=0;k<n;k++){const t=k/n,t2=t*t,t3=t2*t,f=(a,b,c,d)=>.5*(2*b+(-a+c)*t+(2*a-5*b+4*c-d)*t2+(-a+3*b-3*c+d)*t3);pts.push([f(p0[0],p1[0],p2[0],p3[0]),f(p0[1],p1[1],p2[1],p3[1])])}}
+  pts.push(cp[cp.length-1]);
+  // gentle meanders on top of the spline
+  const P=pts.map((q,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)];let tx=b[0]-a[0],tz=b[1]-a[1];const l=Math.hypot(tx,tz)||1;const m=(fbm(i*.045+ri*7,ri*3.1,2)-.5)*260;return[q[0]-tz/l*m,q[1]+tx/l*m]});
+  // water level: follows the land downhill, never climbs, meets the sea at 0
+  let wl=1e9;const W=[],WD=[];
+  P.forEach((q,i)=>{const h=Hgt0(q[0],q[1]);wl=Math.min(wl,h-4);if(seaW(q[0],q[1])>.5)wl=Math.min(wl,-1.5);W.push(Math.max(-1.5,wl));WD.push(110+150*(i/(P.length-1))**1.4)});
+  RIVERS.push({p:P,w:W,wd:WD});
+  for(let i=0;i<P.length-1;i+=10){const j=Math.min(P.length-1,i+10),xs=[],zs=[];for(let k=i;k<=j;k++){xs.push(P[k][0]);zs.push(P[k][1])}
+   RCH.push({r:ri,i,j,bx0:Math.min(...xs)-700,bx1:Math.max(...xs)+700,bz0:Math.min(...zs)-700,bz1:Math.max(...zs)+700})}
+ });
+}
+// nearest river point: distance, water level, width
+function riverAt(x,z){let best=1e12,bw=0,bd=0;
+ for(const c of RCH){if(x<c.bx0||x>c.bx1||z<c.bz0||z>c.bz1)continue;const R=RIVERS[c.r],p=R.p;
+  for(let i=c.i;i<c.j;i++){const ax=p[i][0],az=p[i][1],dx=p[i+1][0]-ax,dz=p[i+1][1]-az,l2=dx*dx+dz*dz||1;let t=((x-ax)*dx+(z-az)*dz)/l2;t=t<0?0:t>1?1:t;
+   const ex=ax+dx*t-x,ez=az+dz*t-z,d=ex*ex+ez*ez;if(d<best){best=d;bw=R.w[i]+(R.w[i+1]-R.w[i])*t;bd=R.wd[i]+(R.wd[i+1]-R.wd[i])*t}}}
+ return best<1e12?{d:Math.sqrt(best),wl:bw,wd:bd}:null}
 function seaW(x,z){const s=x*SDX+z*SDZ,coast=1150+420*(fbm(x/1900+7,z/1900+3,3)-.5)*2;return sstep(coast-80,coast+520,s)}
 function hSmooth(x,z){const r=Math.hypot(x,z);return Math.max(6,(fbm(x/2800,z/2800,3)-.36)*230)+sstep(7000,11500,r)*(300+420*fbm(x/1600,z/1600,3))}
-function Hgt(x,z){
+function Hgt0(x,z){
  let h=hSmooth(x,z)+Math.pow(fbm(x/950+11,z/950-5,3),2)*90;
  const dr=distRoad(x,z);if(dr<170)h=hSmooth(x,z)+(h-hSmooth(x,z))*sstep(28,170,dr);
  const sw=seaW(x,z);h=h*(1-sw)-46*sw;
  for(const C of CITIES){const dx=x-C.x,dz=z-C.z;if(dx*dx+dz*dz>C.r*C.r*4.4)continue;const [u,v]=toL(C,x,z),f=shapeF(C,u,v);h*=sstep(1.02,1.55,f)}
  return h}
+function Hgt(x,z){let h=Hgt0(x,z);if(!RCH.length)return h;const r=riverAt(x,z);if(!r)return h;
+ const half=r.wd*.5,tgt=r.wl-10+10*sstep(half*1.05,half*1.6,r.d)+Math.max(0,r.d-half*1.3)*.3;return Math.min(h,tgt)}
 const terrMat=toon({vertexColors:true});
 terrMat.onBeforeCompile=sh=>{
  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWp;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWp=(modelMatrix*vec4(transformed,1.)).xyz;');
@@ -908,7 +944,7 @@ function buildRoads(){
  for(const R of ROADS){const p=R.p,base=pos.length/3;let acc=0;
   for(let i=0;i<p.length;i++){const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)];let tx=b[0]-a[0],tz=b[1]-a[1];const l=Math.hypot(tx,tz);tx/=l;tz/=l;
    if(i>0)acc+=Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);
-   const w=R.main?WID:WID*.75,y=Math.max(Hgt(p[i][0],p[i][1]),0)+2.5;R.h=R.h||[];R.h[i]=y;
+   const rv=riverAt(p[i][0],p[i][1]),w=R.main?WID:WID*.75,y=Math.max(Hgt(p[i][0],p[i][1]),0,rv&&rv.d<rv.wd*.9+40?rv.wl+9:-99)+2.5;R.h=R.h||[];R.h[i]=y;
    for(const s of [-1.12,1.12]){pos.push(p[i][0]-tz*w*s,y-(Math.abs(s)>1?.6:0),p[i][1]+tx*w*s);rr.push(acc,s>0?1.12:-1.12);col.push(1,1,1)}
   }
   for(let i=0;i<p.length-1;i++){const a=base+i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3)}
@@ -917,7 +953,7 @@ function buildRoads(){
  roadMesh=new T.Mesh(g,roadMat);roadMesh.receiveShadow=true;scene.add(roadMesh);
 }
 function buildTerrain(){
- const S=26000,SEG=LOW?200:260,g=new T.PlaneGeometry(S,S,SEG,SEG);g.rotateX(-Math.PI/2);
+ const S=26000,SEG=LOW?210:300,g=new T.PlaneGeometry(S,S,SEG,SEG);g.rotateX(-Math.PI/2);
  const P=g.attributes.position,C=new Float32Array(P.count*3),c=new T.Color(),
   grass=lin('#5f9a52'),gold=lin('#b9a24f'),forestC=lin('#2a5a3d'),rock=lin('#8c7487'),rock2=lin('#a88a8e'),sand=lin('#e3c79a'),leaf=lin('#4fae78');
  for(let i=0;i<P.count;i++){const x=P.getX(i),z=P.getZ(i),h=Hgt(x,z);P.setY(i,h);
@@ -927,9 +963,18 @@ function buildTerrain(){
   c.lerp(rock,sstep(90,260,h)*.85).lerp(rock2,sstep(320,600,h)*.8);
   c.lerp(sand,1-sstep(2,12,h));
   if(h<-1)c.set('#3d5a4a');
+  {const rv=riverAt(x,z);if(rv&&rv.d<rv.wd*1.4)c.lerp(sand,(1-sstep(rv.wd*.5,rv.wd*1.4,rv.d))*.55)}
   C[i*3]=c.r;C[i*3+1]=c.g;C[i*3+2]=c.b}
  g.setAttribute('color',new T.BufferAttribute(C,3));g.computeVertexNormals();
  terrain=new T.Mesh(g,terrMat);terrain.receiveShadow=true;scene.add(terrain);
+ // the rivers' water: one ribbon each, sitting on the water level
+ const wp=[],wi=[];
+ for(const R of RIVERS){const p=R.p,b0=wp.length/3;
+  for(let i=0;i<p.length;i++){const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)];let tx=b[0]-a[0],tz=b[1]-a[1];const l=Math.hypot(tx,tz)||1;tx/=l;tz/=l;
+   const w=R.wd[i]*.5,y=R.w[i]+1.5;wp.push(p[i][0]-tz*w,y,p[i][1]+tx*w,p[i][0]+tz*w,y,p[i][1]-tx*w)}
+  for(let i=0;i<p.length-1;i++){const a=b0+i*2;wi.push(a,a+2,a+1,a+1,a+2,a+3)}}
+ const rg=new T.BufferGeometry();rg.setAttribute('position',new T.Float32BufferAttribute(wp,3));rg.setIndex(wi);
+ const rm=new T.Mesh(rg,riverMat);rm.renderOrder=1;terrain.add(rm);
 }
 
 /* ---- forests across the land ---- */
@@ -937,7 +982,7 @@ function buildForest(O,TC){
  const FN=LOW?2600:4200,fl=[];
  for(let t=0;t<FN*6&&fl.length<FN;t++){const a=rnd('fa'+t)*TAU,r=900+Math.sqrt(rnd('fr'+t))*8200,x=Math.cos(a)*r,z=Math.sin(a)*r;
   if(fbm(x/700+3,z/700-8,3)<.5)continue;const h=Hgt(x,z);if(h<6||h>260)continue;
-  if(CITIES.some(C=>{const [u,v]=toL(C,x,z);return shapeF(C,u,v)<1.08}))continue;if(distRoad(x,z)<40)continue;fl.push([x,h,z,t])}
+  if(CITIES.some(C=>{const [u,v]=toL(C,x,z);return shapeF(C,u,v)<1.08}))continue;if(distRoad(x,z)<40)continue;{const rv=riverAt(x,z);if(rv&&rv.d<rv.wd*.75+30)continue}fl.push([x,h,z,t])}
  forest=new T.InstancedMesh(pineGeo,leafMat,fl.length);
  fl.forEach(([x,y,z,t],i)=>{const s=7+rnd('fs'+t)*9;O.position.set(x,y-1,z);O.rotation.set(0,rnd('fo'+t)*3,0);O.scale.set(s*.55,s*(1+rnd('fh'+t)*.5),s*.55);O.updateMatrix();forest.setMatrixAt(i,O.matrix);
   TC.set(pick(['#2a5a3d','#356b45','#24503a','#3d7a4c','#4f8a4a'],'fc'+t));forest.setColorAt(i,TC)});
@@ -947,7 +992,7 @@ function buildForest(O,TC){
 function buildWorld(full){
  clearAll(full);RANGES={};
  const treeList=[],O=new T.Object3D(),TC=new T.Color();
- if(full){planRoads();stage('Raising the land…');buildTerrain();buildRoads();buildForest(O,TC)}
+ if(full){planRoads();planRivers();stage('Raising the land…');buildTerrain();buildRoads();buildForest(O,TC)}
  for(const C of CITIES){
   const gm=new T.Mesh(cityGeo(C),cityMat(C));gm.receiveShadow=true;gm.userData.d=C.d;scene.add(gm);cityMeshes.push(gm);
   const B=new Builder();
@@ -1089,9 +1134,11 @@ stage('Building seven cities…');prog(.55);
 buildWorld(true);
 halo.position.set(0,byId.core.h-40,0);
 
+// buildings that hold no entry yet are the city's reserve: a touch quieter, so the real ones read first
+
 function applyLit(){
  for(const m of bMeshes){const a=m.geometry.getAttribute('aD'),d=m.userData.d;
-  const any=!lit||N.some(n=>(n.city||'core')===d&&lit.has(n.id));a.array.fill(lit?(any?.4:.7):0);
+  const any=!lit||N.some(n=>(n.city||'core')===d&&lit.has(n.id));a.array.fill(lit?(any?.4:.7):RESERVE);
   for(const n of N){if((n.city||'core')!==d)continue;const r=RANGES[n.id];if(!r)continue;a.array.fill(lit&&!lit.has(n.id)?(any?.5:.7):0,r[0],r[1])}
   a.needsUpdate=true}
  cityMeshes.forEach(m=>{const d=m.userData.d,any=!lit||N.some(n=>(n.city||'core')===d&&lit.has(n.id));m.material.userData.u.uDim.value=lit?(any?.12:.4):0});
@@ -1191,14 +1238,18 @@ function pick3(x,y){mv.set(x/W*2-1,-(y/H)*2+1);ray.setFromCamera(mv,camera);
  const c=ray.intersectObject(cityProxy,false)[0];if(c){const C=CITIES[c.instanceId];return byId[C.d==='core'?'core':C.d]}return null}
 const pts=new Map();let moved=0,pinchD=0;
 const DMIN=140,DMAX=15000;
-cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);moved=0;lastInteract=performance.now();pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===2){const [a,b]=[...pts.values()];pinchD=Math.hypot(a.x-b.x,a.y-b.y)}});
+let panMode=false,mid=null;
+function pan(dx,dy){const k=cam.dist*.0011,cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw);
+ goal.tx+=(-sy*dx-cy*dy)*k;goal.tz+=(cy*dx-sy*dy)*k;const r=Math.hypot(goal.tx,goal.tz);if(r>9000){goal.tx*=9000/r;goal.tz*=9000/r}cam.tx=goal.tx;cam.tz=goal.tz}
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);moved=0;lastInteract=performance.now();pts.set(e.pointerId,{x:e.clientX,y:e.clientY});panMode=e.button===2||e.button===1||e.shiftKey;if(pts.size===2){const [a,b]=[...pts.values()];pinchD=Math.hypot(a.x-b.x,a.y-b.y);mid={x:(a.x+b.x)/2,y:(a.y+b.y)/2}}});
 cv.addEventListener('pointermove',e=>{
  if(pts.has(e.pointerId)){const p=pts.get(e.pointerId),dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);lastInteract=performance.now();
   if(flight)return;
-  if(pts.size===1){goal.yaw+=dx*.005;cam.yaw=goal.yaw;goal.pitch=clamp(goal.pitch+dy*.004,.12,1.4);cam.pitch=goal.pitch}
-  else if(pts.size===2){const [a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinchD)goal.dist=clamp(goal.dist*pinchD/d,DMIN,DMAX);pinchD=d}}
+  if(pts.size===1){if(panMode)pan(dx,dy);else{goal.yaw+=dx*.005;cam.yaw=goal.yaw;goal.pitch=clamp(goal.pitch+dy*.004,.12,1.4);cam.pitch=goal.pitch}}
+  else if(pts.size===2){const [a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y),m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};if(pinchD)goal.dist=clamp(goal.dist*pinchD/d,DMIN,DMAX);pinchD=d;if(mid)pan((m.x-mid.x)/2,(m.y-mid.y)/2);mid=m}}
  else if(!TOUCH){const n=pick3(e.clientX,e.clientY);hoverId=n?n.id:null;cv.classList.toggle('hot',!!n)}});
-const up=e=>{if(pts.has(e.pointerId)&&pts.size===1&&moved<7){const n=pick3(e.clientX,e.clientY);if(n)focus(n.id)}pts.delete(e.pointerId);pinchD=0};
+const up=e=>{if(pts.has(e.pointerId)&&pts.size===1&&moved<7){const n=pick3(e.clientX,e.clientY);if(n)focus(n.id)}pts.delete(e.pointerId);pinchD=0;mid=null;if(!pts.size)panMode=false};
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',e=>{e.preventDefault();if(flight)return;lastInteract=performance.now();goal.dist=clamp(goal.dist*Math.exp(e.deltaY*.0012),DMIN,DMAX)},{passive:false});
 const typing=()=>/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)||document.querySelector('.veil.on');
@@ -1208,6 +1259,7 @@ addEventListener('keydown',e=>{
  if(e.key==='/'){e.preventDefault();$('#q').focus();return}
  const step={ArrowLeft:[.12,0],ArrowRight:[-.12,0],ArrowUp:[0,.06],ArrowDown:[0,-.06]}[e.key];
  if(step){goal.yaw+=step[0];goal.pitch=clamp(goal.pitch+step[1],.12,1.4);lastInteract=performance.now();e.preventDefault()}
+ const mvk={w:[0,-40],s:[0,40],a:[-40,0],d:[40,0]}[e.key.toLowerCase()];if(mvk&&!e.metaKey&&!e.ctrlKey){pan(mvk[0],mvk[1]);lastInteract=performance.now();e.preventDefault()}
  if(e.key==='+'||e.key==='=')goal.dist=clamp(goal.dist*.85,DMIN,DMAX);if(e.key==='-')goal.dist=clamp(goal.dist*1.18,DMIN,DMAX);
 });
 
@@ -1235,7 +1287,7 @@ function closePanel(quiet){
 window.__overview=()=>{closePanel(true);lit=null;applyLit();if(RM)Object.assign(goal,HOME);else flyTo({...HOME,yaw:cam.yaw+wrapA(HOME.yaw-cam.yaw)*.3},2.4)};
 window.__focus=focus;window.__rebuild=()=>{layout();buildEdges();buildWorld(false)};
 window.__cam=o=>{flight=null;Object.assign(goal,o);Object.assign(cam,o)};
-window.__state=()=>({dpr:DPR,tier,pp:!!composer,tris:renderer.info.render.triangles,calls:renderer.info.render.calls,flying:!!flight});
+window.__state=()=>({dpr:DPR,tier,pp:!!composer,tris:renderer.info.render.triangles,calls:renderer.info.render.calls,flying:!!flight,tx:Math.round(cam.tx),tz:Math.round(cam.tz)});
 window.__comic=v=>{if(comic)comic.uniforms.get('uOn').value=v};
 
 stage('Lighting every window…');prog(1);
@@ -1316,7 +1368,7 @@ function syncThoughts(list){
  for(const t of list){
   if(!t||typeof t.text!=='string'||!t.id)continue;const id=String(t.id).slice(0,60);
   const parent=byId[t.parent]&&!byId[t.parent].user?t.parent:'core',kind=t.kind==='log'||t.kind==='todo'?t.kind:'thought';
-  if(kind==='todo'){if(!t.done)todos.push({d:byId[parent].d,text:String(t.title||t.text).slice(0,160),id:parent});continue}
+  if(kind==='todo'){if(!t.done)todos.push({d:byId[parent].d,text:String(t.title||t.text).slice(0,160),id:parent,due:/^\d{4}-\d\d-\d\d$/.test(t.due||'')?t.due:''});continue}
   keep.add(id);if(byId[id])continue;
   const text=t.text.slice(0,kind==='log'?2400:400),lines=text.split(/\n+/).map(s=>s.replace(/^[-•*]\s*/,'').trim()).filter(Boolean);
   const raw=t.title?String(t.title):lines[0]||text,title=raw.length>40?raw.slice(0,38).replace(/\s+\S*$/,'')+'…':raw;
@@ -1365,12 +1417,35 @@ function openV(v,el){v.classList.add('on');setTimeout(()=>el&&el.focus(),50)}
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('.veil').classList.remove('on'));
 document.querySelectorAll('.veil').forEach(v=>v.addEventListener('click',e=>{if(e.target===v)v.classList.remove('on')}));
 function openPlant(parent){
- $('#pParent').innerHTML=N.filter(n=>!n.user).map(n=>`<option value="${esc(n.id)}">${n.lvl>=2?'· ':''}${esc(n.lvl===0?'Moodi (metropolis)':n.t)} — ${esc(n.lvl===0?'Metropolis':DIST[n.d].n)}</option>`).join('');
- $('#pParent').value=parent&&byId[parent]&&!byId[parent].user?parent:(byId[parent]&&byId[parent].user?byId[parent].p:'core');
- $('#pText').value='';openV(plantV,$('#pText'));
+ $('#pParent').innerHTML='<option value="auto">Let the brain decide</option>'+N.filter(n=>!n.user).map(n=>`<option value="${esc(n.id)}">${n.lvl>=2?'· ':''}${esc(n.lvl===0?'Moodi (metropolis)':n.t)} — ${esc(n.lvl===0?'Metropolis':DIST[n.d].n)}</option>`).join('');
+ $('#pParent').value=parent&&byId[parent]&&!byId[parent].user?parent:(byId[parent]&&byId[parent].user?byId[parent].p:'auto');
+ $('#pText').value='';$('#pWhy').textContent='';openV(plantV,$('#pText'));
 }
-$('#plantBtn').onclick=()=>openPlant(focusId||'core');
-$('#plantF').addEventListener('submit',e=>{e.preventDefault();const t=$('#pText').value.trim();if(!t)return;plantV.classList.remove('on');plant(t,$('#pParent').value)});
+$('#plantBtn').onclick=()=>openPlant(focusId||'auto');
+// classification: Claude when the page can reach it, otherwise word overlap with every room
+const STOP=new Set('the a an and or of to in on for with is are be it this that my me i je le la les de des du un une et ou en au aux pour par sur dans est sont ce cette mon ma mes qui que new idea try notes note need want maybe also very more just get make thing things nouveau nouvelle idee essayer faire truc plus aussi tres'.split(' '));
+const words=t=>String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^a-z0-9]+/).filter(w=>w.length>2&&!STOP.has(w)).map(w=>w.length>4&&w.endsWith('s')?w.slice(0,-1):w);
+// extra words each place answers to, in English and French
+const LEX={forge:'project projet business startup app build launch code client',saveeats:'saveeats bag sac merchant marchand anti waste gaspillage delivery livraison lebanon liban',
+ hearth:'friend ami family famille people gens relation',brother:'brother frere',nono:'nono naim',
+ atelier:'taste gout style fashion mode music musique',scent:'perfume parfum fragrance cologne smell odeur vanilla vanille bottle flacon',sound:'anime song chanson playlist',sky:'star etoile telescope astro',
+ temple:'body corps gym sport fitness workout muscle',recomp:'weight poid kg fat gras',hair:'hair cheveux',skin:'skin peau beard barbe',fuel:'food meal repas cook cuisine protein proteine',face:'face visage jaw machoire',
+ library:'book livre read lire learn apprendre principle principe mindset',deep:'focus concentration',
+ clock:'schedule planning routine morning matin evening soir deadline',rest:'rest repos sleep sommeil',payday:'pay salary salaire paie money argent',
+ roots:'origin origine history histoire home',tyr:'tyr tyre sour school ecole',bxl:'brussels bruxelles molenbeek',uni:'university universite course cour exam'};
+function guessRoom(text){const q=new Set(words(text));let best='core',bs=0;
+ for(const n of N){if(n.user||n.lvl===0)continue;const tw=words(n.t+' '+n.s+' '+(LEX[n.id]||'')),fw=words(n.f.join(' '));let sc=0;
+  tw.forEach(w=>{if(q.has(w))sc+=3});fw.forEach(w=>{if(q.has(w))sc+=1});sc*=n.lvl>=2?1.15:1;if(sc>bs){bs=sc;best=n.id}}
+ return best}
+async function classify(text){
+ if(sample){try{
+  const list=N.filter(n=>!n.user).map(n=>`${n.id}: ${n.lvl===0?'Moodi (identity, life overall)':n.t} — ${n.lvl===0?'Metropolis':DIST[n.d].n}${n.s?' · '+n.s:''}`).join('\n');
+  const r=await sample(`Pick the single best place to file this note in Moodi's second brain. Prefer the most specific room that fits; use a city when no room fits; use core only for his identity or life overall.\nPLACES (id: name — city):\n${list}\nNOTE: ${text}\nReply with the id only.`,{cache:false});
+  const id=(r.text||'').trim().split(/\s|:/)[0].replace(/[^a-z0-9-]/gi,'');if(byId[id]&&!byId[id].user)return id}catch(e){}}
+ return guessRoom(text)}
+$('#plantF').addEventListener('submit',async e=>{e.preventDefault();const t=$('#pText').value.trim();if(!t)return;let par=$('#pParent').value;
+ if(par==='auto'){$('#pWhy').textContent='Finding the right room…';par=await classify(t)}
+ plantV.classList.remove('on');plant(t,par)});
 
 let sample=null,abort=null;
 (async()=>{try{if(window.claude&&typeof window.claude.use==='function')sample=await window.claude.use('sample')}catch(e){sample=null}askAvail()})();
@@ -1380,7 +1455,7 @@ $('#askSug').innerHTML=SUG.map(s=>`<button type="button">${esc(s)}</button>`).jo
 $('#askSug').addEventListener('click',e=>{const b=e.target.closest('button');if(b){$('#aText').value=b.textContent;$('#askF').requestSubmit()}});
 function openAsk(prefill){$('#aText').value=prefill||'';$('#aOut').classList.remove('on');$('#aLinks').innerHTML='';askAvail();openV(askV,$('#aText'));if(prefill&&sample)$('#askF').requestSubmit()}
 $('#askBtn').onclick=()=>openAsk('');
-function brainJSON(){return JSON.stringify(N.map(n=>({room:n.lvl===0?'Moodi':n.t,city:n.lvl===0?'Metropolis':DIST[n.d].n,under:n.p?byId[n.p].t:null,facts:n.f,kind:n.user?n.kind:undefined,date:n.user?n.at:undefined})).concat(SYN.map(([a,b])=>({link:[byId[a].t,byId[b].t]}))).concat(TODOS.map(t=>({todo:t.text,city:DIST[t.d].n}))))}
+function brainJSON(){return JSON.stringify(N.map(n=>({room:n.lvl===0?'Moodi':n.t,city:n.lvl===0?'Metropolis':DIST[n.d].n,under:n.p?byId[n.p].t:null,facts:n.f,kind:n.user?n.kind:undefined,date:n.user?n.at:undefined})).concat(SYN.map(([a,b])=>({link:[byId[a].t,byId[b].t]}))).concat(TODOS.map(t=>({todo:t.text,city:DIST[t.d].n,due:t.due||undefined}))))}
 $('#askF').addEventListener('submit',async e=>{
  e.preventDefault();const qq=$('#aText').value.trim();if(!qq)return;
  if(!sample){askAvail();return}
