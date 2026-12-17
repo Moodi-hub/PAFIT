@@ -82,7 +82,7 @@ const cv=$('world');
 const renderer=new T.WebGLRenderer({canvas:cv,antialias:!PP,stencil:false,powerPreference:'high-performance'});
 let DPR=Math.min(devicePixelRatio||1,LOW?1.5:2);renderer.setPixelRatio(DPR);
 renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=PP?T.NoToneMapping:T.ACESFilmicToneMapping;
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;
 const scene=new T.Scene();
 const camera=new T.PerspectiveCamera(38,1,3,40000);
 
@@ -603,15 +603,20 @@ const roads=new T.Mesh(rg,roadMat);roads.receiveShadow=true;scene.add(roads);
 /* ---------- turn the batches into instanced meshes ---------- */
 const meshes=[];let tris=0;
 const M4=new T.Matrix4(),Qt=new T.Quaternion(),Sv=new V3(),Pv=new V3(),Yax=new V3(0,1,0);
-for(const [name,list] of Object.entries(BATCH)){
- const g=geo(name).clone();
- const n=list.length,tint=new Float32Array(n*3),sd=new Float32Array(n),ne=new Float32Array(n);
- const im=new T.InstancedMesh(g,BMAT,n);
- list.forEach((b,i)=>{Qt.setFromAxisAngle(Yax,b.rot);Sv.set(b.sx,b.sy,b.sz);Pv.set(b.x,b.y,b.z);M4.compose(Pv,Qt,Sv);im.setMatrixAt(i,M4);
-  tint[i*3]=b.tint.r;tint[i*3+1]=b.tint.g;tint[i*3+2]=b.tint.b;sd[i]=b.seed;ne[i]=NEON.get(i+'|'+name)||0});
- g.setAttribute('aTint',new T.InstancedBufferAttribute(tint,3));g.setAttribute('aSeed',new T.InstancedBufferAttribute(sd,1));g.setAttribute('aNeon',new T.InstancedBufferAttribute(ne,1));
- im.castShadow=true;im.receiveShadow=true;im.computeBoundingSphere();scene.add(im);meshes.push(im);
- tris+=(g.index?g.index.count:g.attributes.position.count)/3*n;
+/* city cut into 420 m tiles: one instanced mesh per model per tile, so the GPU skips every tile off screen */
+const TILE=420;
+for(const [name,all] of Object.entries(BATCH)){
+ const g0=geo(name),cells=new Map();
+ all.forEach((b,i)=>{const k=Math.floor(b.x/TILE)+','+Math.floor(b.z/TILE);(cells.get(k)||cells.set(k,[]).get(k)).push(i)});
+ for(const idx of cells.values()){
+  const g=g0.clone(),n=idx.length,tint=new Float32Array(n*3),sd=new Float32Array(n),ne=new Float32Array(n);
+  const im=new T.InstancedMesh(g,BMAT,n);
+  idx.forEach((oi,i)=>{const b=all[oi];Qt.setFromAxisAngle(Yax,b.rot);Sv.set(b.sx,b.sy,b.sz);Pv.set(b.x,b.y,b.z);M4.compose(Pv,Qt,Sv);im.setMatrixAt(i,M4);
+   tint[i*3]=b.tint.r;tint[i*3+1]=b.tint.g;tint[i*3+2]=b.tint.b;sd[i]=b.seed;ne[i]=NEON.get(oi+'|'+name)||0});
+  g.setAttribute('aTint',new T.InstancedBufferAttribute(tint,3));g.setAttribute('aSeed',new T.InstancedBufferAttribute(sd,1));g.setAttribute('aNeon',new T.InstancedBufferAttribute(ne,1));
+  if(!g0.boundingSphere)g0.computeBoundingSphere();let sc=0;for(const oi of idx){const b=all[oi];sc=Math.max(sc,b.sx,b.sy,b.sz)}im.userData.item=g0.boundingSphere.radius*sc;
+  im.castShadow=true;im.receiveShadow=true;im.computeBoundingSphere();scene.add(im);meshes.push(im);
+  tris+=(g.index?g.index.count:g.attributes.position.count)/3*n}
 }
 /* gold crown glows from within at dusk */
 UF.uCrown={value:new T.Color(1,.7,.3)};
@@ -641,9 +646,8 @@ if(PP){
  const tone=new PP.ToneMappingEffect({mode:PP.ToneMappingMode.ACES_FILMIC});
  const hs=new PP.HueSaturationEffect({saturation:.08});const bc=new PP.BrightnessContrastEffect({contrast:.12,brightness:-.02});
  const vig=new PP.VignetteEffect({offset:.28,darkness:.42});
- composer.addPass(new PP.EffectPass(camera,inkFx));
- const look=new PP.EffectPass(camera,bloom,tone,bc,hs,vig);composer.addPass(look);
- if(!LOW){smaa=new PP.EffectPass(camera,new PP.SMAAEffect());composer.addPass(smaa)}else look.renderToScreen=true;
+ const look=new PP.EffectPass(camera,inkFx,bloom,tone,bc,hs,vig);composer.addPass(look);
+ if(!LOW&&DPR<1.5){smaa=new PP.EffectPass(camera,new PP.SMAAEffect());composer.addPass(smaa)}else look.renderToScreen=true;
 }
 renderer.toneMappingExposure=1;
 
@@ -658,37 +662,160 @@ const VIEWS=[
 const DYAW={forge:2.0,hearth:1.95,atelier:1.75,roots:1.45,clock:1.2,library:1.0,temple:.75};
 for(const d of DIST)VIEWS.push({tx:d.x,ty:H(d.x,d.z)+(d.id==='temple'?40:20),tz:d.z,yaw:DYAW[d.id],pitch:.32,dist:d.r*2.4+180});
 const cam={...VIEWS[0]},goal={...VIEWS[0]};
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const vel={yaw:0,pitch:0,px:0,py:0};let fly=null;
+const wrapA=a=>Math.atan2(Math.sin(a),Math.cos(a));
 function applyCam(){const cp=Math.cos(cam.pitch),D=cam.dist*(camera.aspect<1?Math.min(1.8,1/camera.aspect*.85):1);camera.position.set(cam.tx+Math.cos(cam.yaw)*cp*D,cam.ty+Math.sin(cam.pitch)*D,cam.tz+Math.sin(cam.yaw)*cp*D);
  const gh=H(camera.position.x,camera.position.z)+6;if(camera.position.y<gh)camera.position.y=gh;camera.lookAt(cam.tx,cam.ty,cam.tz)}
-document.querySelectorAll('#views button,#views2 button').forEach(b=>b.onclick=()=>Object.assign(goal,VIEWS[+b.dataset.v]));
-let drag=null;const ptr=new Map();
-cv.addEventListener('contextmenu',e=>e.preventDefault());
-cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});drag={b:e.button,shift:e.shiftKey}});
-cv.addEventListener('pointerup',e=>{ptr.delete(e.pointerId);if(!ptr.size)drag=null});
-cv.addEventListener('pointercancel',e=>{ptr.delete(e.pointerId);if(!ptr.size)drag=null});
-function pan(dx,dy){const k=goal.dist*.0014,sy=Math.sin(goal.yaw),cy=Math.cos(goal.yaw);// grab the ground: right=(sin,0,-cos), forward=(-cos,0,-sin)
+/* camera flights: eased, with a gentle climb on long trips so you see where you are going */
+const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+function flyTo(v){const from={...goal},to={...goal,...v};to.yaw=from.yaw+wrapA(to.yaw-from.yaw);
+ const travel=Math.hypot(to.tx-from.tx,to.tz-from.tz);
+ if(RM){Object.assign(goal,to);Object.assign(cam,to);fly=null;return}
+ fly={from,to,t:0,dur:clamp(.9+travel/1500,1,2.4),bump:Math.min(travel*.4,900)};vel.yaw=vel.pitch=vel.px=vel.py=0}
+function stepFly(dt){if(!fly)return;fly.t=Math.min(1,fly.t+dt/fly.dur);const e=ease(fly.t);
+ for(const k of ['tx','ty','tz','yaw','pitch','dist'])goal[k]=fly.from[k]+(fly.to[k]-fly.from[k])*e;
+ goal.dist+=fly.bump*Math.sin(Math.PI*e);if(fly.t>=1)fly=null}
+function pan(dx,dy){const k=goal.dist*.0014*(camera.aspect<1?1.5:1),sy=Math.sin(goal.yaw),cy=Math.cos(goal.yaw);// grab the ground: right=(sin,0,-cos), forward=(-cos,0,-sin)
  goal.tx+=-dx*sy*k-dy*cy*k;goal.tz+=dx*cy*k-dy*sy*k;
  const r=Math.hypot(goal.tx-C0.x,goal.tz-C0.z);if(r>2200){goal.tx=C0.x+(goal.tx-C0.x)*2200/r;goal.tz=C0.z+(goal.tz-C0.z)*2200/r}}
-cv.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p||!drag)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;
- if(ptr.size===2){const [a,b]=[...ptr.values()];const d0=Math.hypot(a.x-b.x,a.y-b.y);p.x=e.clientX;p.y=e.clientY;const [c,d]=[...ptr.values()];const d1=Math.hypot(c.x-d.x,c.y-d.y);
-  goal.dist=clamp(goal.dist*d0/Math.max(d1,1),90,3200);pan(dx*.5,dy*.5);return}
- p.x=e.clientX;p.y=e.clientY;
- if(drag.b===2||drag.b===1||drag.shift)pan(dx,dy);else{goal.yaw+=dx*.005;goal.pitch=clamp(goal.pitch+dy*.004,.0,1.3)}});
-cv.addEventListener('wheel',e=>{e.preventDefault();goal.dist=clamp(goal.dist*Math.exp(e.deltaY*.0012),90,3200)},{passive:false});
-addEventListener('keydown',e=>{const k=e.key.toLowerCase(),s=40;if(k==='w')pan(0,s);if(k==='s')pan(0,-s);if(k==='a')pan(s,0);if(k==='d')pan(-s,0)});
+const RC=new T.Raycaster(),NDC=new T.Vector2(),GP=new T.Plane(new V3(0,1,0),-8),GV=new V3();
+function groundAt(x,y){NDC.set(x/innerWidth*2-1,-(y/innerHeight)*2+1);RC.setFromCamera(NDC,camera);return RC.ray.intersectPlane(GP,GV)?GV.clone():null}
+/* input — mouse: drag turns, right-drag moves, wheel zooms toward the cursor.
+   touch: one finger moves, pinch zooms, two fingers twist to turn and slide up/down to tilt. */
+const ptr=new Map();let drag=null,moved=0,lastMove=0;
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(ptr.size===1){drag={b:e.button,shift:e.shiftKey,touch:e.pointerType!=='mouse'};moved=0}else moved=99;
+ fly=null;vel.yaw=vel.pitch=vel.px=vel.py=0});
+function endPtr(e,tap){const had=ptr.has(e.pointerId);ptr.delete(e.pointerId);if(ptr.size)return;
+ if(had&&tap&&moved<7&&drag)onTap(e.clientX,e.clientY);
+ if(performance.now()-lastMove>90)vel.yaw=vel.pitch=vel.px=vel.py=0;drag=null}
+cv.addEventListener('pointerup',e=>endPtr(e,true));
+cv.addEventListener('pointercancel',e=>endPtr(e,false));
+cv.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p||!drag)return;
+ const now=performance.now(),mdt=Math.max(8,now-(lastMove||now-16))/1000;lastMove=now;
+ if(ptr.size===2){const [a,b]=[...ptr.values()];const d0=Math.hypot(a.x-b.x,a.y-b.y),a0=Math.atan2(b.y-a.y,b.x-a.x),m0=(a.y+b.y)/2;
+  p.x=e.clientX;p.y=e.clientY;const [c,d]=[...ptr.values()];const d1=Math.hypot(c.x-d.x,c.y-d.y),a1=Math.atan2(d.y-c.y,d.x-c.x),m1=(c.y+d.y)/2;
+  goal.dist=clamp(goal.dist*d0/Math.max(d1,1),90,3200);goal.yaw-=wrapA(a1-a0);goal.pitch=clamp(goal.pitch+(m1-m0)*.004,.02,1.3);moved=99;return}
+ const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);if(moved<7)return;
+ if(drag.touch||drag.b===2||drag.b===1||drag.shift){pan(dx,dy);vel.px+=(dx/mdt-vel.px)*.5;vel.py+=(dy/mdt-vel.py)*.5}
+ else{goal.yaw+=dx*.005;goal.pitch=clamp(goal.pitch+dy*.004,.02,1.3);vel.yaw+=(dx*.005/mdt-vel.yaw)*.5;vel.pitch+=(dy*.004/mdt-vel.pitch)*.5}});
+cv.addEventListener('wheel',e=>{e.preventDefault();fly=null;const f=Math.exp(clamp(e.deltaY,-120,120)*.0014),d0=goal.dist;
+ goal.dist=clamp(goal.dist*f,90,3200);const r=goal.dist/d0;
+ if(r<1){const g=groundAt(e.clientX,e.clientY);if(g){goal.tx+=(g.x-goal.tx)*(1-r);goal.tz+=(g.z-goal.tz)*(1-r)}}},{passive:false});
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('#panel'))return;const k=e.key.toLowerCase(),s=40;if(k==='w')pan(0,s);if(k==='s')pan(0,-s);if(k==='a')pan(s,0);if(k==='d')pan(-s,0)});
+function inertia(dt){if(drag||fly)return;const f=Math.exp(-dt*4.5);
+ if(Math.abs(vel.px)+Math.abs(vel.py)>4){pan(vel.px*dt,vel.py*dt);vel.px*=f;vel.py*=f}else vel.px=vel.py=0;
+ if(Math.abs(vel.yaw)+Math.abs(vel.pitch)>.01){goal.yaw+=vel.yaw*dt;goal.pitch=clamp(goal.pitch+vel.pitch*dt,.02,1.3);vel.yaw*=f;vel.pitch*=f}else vel.yaw=vel.pitch=0}
 
-function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+/* ---------- places: every room of the brain gets a spot, a light beam and a label ---------- */
+const BR=window.BRAIN,META=BR.META,byId={};BR.N.forEach(n=>byId[n.id]=n);
+const kidsOf=id=>BR.N.filter(n=>n.p===id);
+const hsh=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return (h>>>0)/4294967295};
+const PL={},downRC=new T.Raycaster();
+function roofY(x,z){downRC.set(new V3(x,900,z),new V3(0,-1,0));const hit=downRC.intersectObjects(meshes,false)[0];return hit?hit.point.y:H(x,z)}
+PL.core={x:C0.x,z:C0.z,y:roofY(C0.x,C0.z)};
+for(const d of DIST){PL[d.id]={x:d.x,z:d.z,y:H(d.x,d.z)+(d.id==='temple'?95:30)};
+ const rooms=kidsOf(d.id),n=rooms.length,a0=hsh(d.id)*6.28;
+ rooms.forEach((r,i)=>{let a=a0+i*2.39996,rr=d.r*(.28+.42*Math.sqrt((i+.5)/n)),x,z,t=0;
+  do{x=d.x+Math.cos(a)*rr;z=d.z+Math.sin(a)*rr;a+=.45;t++}while(t<14&&!ok(x,z,10));
+  PL[r.id]={x,z,y:roofY(x,z)};
+  kidsOf(r.id).forEach((k,j,arr)=>{const b=j/arr.length*6.28+a0,kx=x+Math.cos(b)*62,kz=z+Math.sin(b)*62;PL[k.id]={x:kx,z:kz,y:roofY(kx,kz)}})})}
+const colOf=id=>(META[byId[id]?byId[id].d:'core']||META.core).c;
+/* light beams over each room: thin, additive, fading upward */
+const beamIds=BR.N.filter(n=>n.p&&n.p!=='core'&&PL[n.id]).map(n=>n.id);
+{const bg=new T.CylinderGeometry(1.4,1.4,1,8,1,true);bg.translate(0,.5,0);
+ const bm=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  vertexShader:`attribute vec3 aCol;varying vec3 vC;varying float vY;void main(){vC=aCol;vY=position.y;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec3 vC;varying float vY;void main(){float a=(1.-vY)*(1.-vY)*.85;gl_FragColor=vec4(vC*a,1.);}`});
+ const im=new T.InstancedMesh(bg,bm,beamIds.length),cols=new Float32Array(beamIds.length*3);
+ beamIds.forEach((id,i)=>{const p=PL[id],sub=!META[byId[id].p];M4.compose(new V3(p.x,p.y,p.z),Qt.identity(),new V3(sub?1:1.3,sub?55:85,sub?1:1.3));im.setMatrixAt(i,M4);
+  const c=hex(colOf(id));cols[i*3]=c.r;cols[i*3+1]=c.g;cols[i*3+2]=c.b});
+ bg.setAttribute('aCol',new T.InstancedBufferAttribute(cols,3));im.computeBoundingSphere();im.renderOrder=5;scene.add(im)}
+
+/* labels */
+const LBL=[],labelsEl=$('labels');
+for(const n of BR.N){const p=PL[n.id];if(!p)continue;const kind=n.id==='core'?'core':META[n.id]?'dist':META[n.p]?'room':'sub';
+ const el=document.createElement('button');el.className='lbl '+kind;el.style.setProperty('--c',colOf(n.id));
+ el.innerHTML=kind==='dist'||kind==='core'?`<b>${n.t}</b><small>${n.s}</small>`:`<i></i>${n.t}`;
+ el.addEventListener('click',e=>{e.stopPropagation();openPlace(n.id)});labelsEl.appendChild(el);
+ LBL.push({n,el,kind,p:new V3(p.x,p.y+(kind==='dist'?40:kind==='core'?60:kind==='room'?40:30),p.z),on:false,w:0,h:0,pr:kind==='core'?0:kind==='dist'?1:kind==='room'?2:3})}
+const PV=new V3();let focusD=null;
+function placeLabels(){const W=innerWidth,Hh=innerHeight,cand=[];
+ for(const L of LBL){PV.copy(L.p).project(camera);
+  const near=Math.hypot(L.p.x-cam.tx,L.p.z-cam.tz);
+  let show=PV.z<1&&Math.abs(PV.x)<1.08&&Math.abs(PV.y)<1.08;
+  if(show&&L.kind==='room')show=focusD===L.n.d||(cam.dist<1100&&near<cam.dist*.8)||openId===L.n.id;
+  if(show&&L.kind==='sub')show=openId===L.n.id||openId===L.n.p||(byId[openId]&&byId[openId].p===L.n.p)||(cam.dist<420&&near<300);
+  if(show){L.sx=(PV.x*.5+.5)*W;L.sy=(-PV.y*.5+.5)*Hh;L.cd=camera.position.distanceTo(L.p);cand.push(L)}else if(L.on){L.on=false;L.el.classList.remove('on')}}
+ /* no pile-ups: the open place and the districts first, then the nearest rooms; a label that would cover another waits */
+ cand.sort((a,b)=>((b.n.id===openId)-(a.n.id===openId))||(a.pr-b.pr)||(a.cd-b.cd));const placed=[];
+ const edge=openId?W-panelW()-24:W+999;
+ for(const L of cand){if(!L.w){L.w=L.el.offsetWidth||80;L.h=L.el.offsetHeight||24}
+  if(L.sx+L.w/2>edge){if(L.on){L.on=false;L.el.classList.remove('on')}continue}
+  const r={l:L.sx-L.w/2-3,r:L.sx+L.w/2+3,t:L.sy-L.h-3,b:L.sy+3};
+  const hit=placed.some(q=>r.l<q.r&&r.r>q.l&&r.t<q.b&&r.b>q.t);
+  if(hit){if(L.on){L.on=false;L.el.classList.remove('on')}continue}
+  placed.push(r);if(!L.on){L.on=true;L.el.classList.add('on')}
+  L.el.style.transform=`translate(${L.sx}px,${L.sy}px) translate(-50%,-100%)`;L.el.style.zIndex=String(10000-Math.round(L.cd))}}
+
+/* the glass panel on the right: the place slides to the left, the details sit beside it */
+const panel=$('panel'),pc=$('pc');let openId=null,shift=0,shiftGoal=0;
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let PW=0;function panelW(){return PW||(PW=panel.getBoundingClientRect().width)}
+addEventListener('resize',()=>{PW=0});
+function chip(id){const n=byId[id];return n?`<button class="chip" data-id="${n.id}" style="--c:${colOf(n.id)}"><i></i>${esc(n.t)}</button>`:''}
+function openPlace(id){const n=byId[id];if(!n)return;openId=id;focusD=n.d==='core'?null:n.d;const m=META[n.d]||META.core;
+ const par=n.p&&byId[n.p];const kids=kidsOf(id);const links=BR.SYN.filter(l=>l.includes(id)).map(l=>l[0]===id?l[1]:l[0]);
+ pc.innerHTML=(par?`<button class="crumb" data-id="${par.id}">‹ ${esc(par.t)}</button>`:'')+
+  `<p class="kind" style="--c:${m.c}"><i></i>${esc(m.n)} · ${esc(m.sub)}</p><h2>${esc(n.t)}</h2><p class="sub">${esc(n.s)}</p>`+
+  `<ul class="facts">${n.f.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`+
+  (kids.length?`<h3>${id==='core'?'Districts':'Inside'}</h3><div class="chips">${kids.map(k=>chip(k.id)).join('')}</div>`:'')+
+  (links.length?`<h3>Linked to</h3><div class="chips">${links.map(chip).join('')}</div>`:'');
+ pc.scrollTop=0;panel.classList.add('open');panel.setAttribute('aria-hidden','false');document.body.classList.add('panel-open');
+ requestAnimationFrame(()=>{shiftGoal=panelW()/2+8});
+ const p=PL[id];const isD=!!META[id]&&id!=='core';const d=isD?DIST.find(x=>x.id===id):null;
+ if(id==='core')flyTo({tx:C0.x,ty:230,tz:C0.z,dist:1000,pitch:.16});
+ else if(isD)flyTo({tx:d.x,ty:H(d.x,d.z)+(id==='temple'?60:25),tz:d.z,dist:d.r*2.2+200,pitch:.36});
+ else flyTo({tx:p.x,ty:p.y+10,tz:p.z,dist:META[n.p]?330:240,pitch:.4});
+ for(const b of document.querySelectorAll('#bar button'))b.classList.toggle('cur',b.dataset.go===(isD||id==='core'?id:n.d))}
+function closePanel(){openId=null;focusD=null;panel.classList.remove('open');panel.setAttribute('aria-hidden','true');document.body.classList.remove('panel-open');shiftGoal=0;
+ for(const b of document.querySelectorAll('#bar button'))b.classList.remove('cur')}
+pc.addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)openPlace(b.dataset.id)});
+$('px').addEventListener('click',closePanel);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&openId)closePanel()});
+document.querySelectorAll('#bar button').forEach(b=>b.addEventListener('click',()=>{const g=b.dataset.go;if(g==='overview'){closePanel();flyTo(VIEWS[0])}else openPlace(g)}));
+function onTap(x,y){let best=null,bd=40;for(const L of LBL){if(!L.on)continue;const r=L.el.getBoundingClientRect();const d=Math.hypot(r.left+r.width/2-x,r.bottom-y);if(d<bd){bd=d;best=L}}
+ if(best)return openPlace(best.n.id);const g=groundAt(x,y);if(!g)return;
+ for(const d of DIST)if(Math.hypot(g.x-d.x,g.z-d.z)<edgeR(d,g.x,g.z))return openPlace(d.id);
+ if(Math.hypot(g.x-C0.x,g.z-C0.z)<CITY_R)openPlace('core')}
+function stepShift(dt){const ns=shift+(shiftGoal-shift)*(RM?1:1-Math.exp(-dt*7));if(Math.abs(ns-shift)<.05&&Math.abs(ns-shiftGoal)<.5&&shift===shiftGoal)return;
+ shift=Math.abs(ns-shiftGoal)<.3?shiftGoal:ns;if(Math.abs(shift)<.3&&shiftGoal===0){shift=0;camera.clearViewOffset()}else camera.setViewOffset(innerWidth,innerHeight,shift,0,innerWidth,innerHeight)}
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;if(shift)camera.setViewOffset(w,h,shift,0,w,h);camera.updateProjectionMatrix();
  if(composer)composer.setSize(w,h);if(inkFx)inkFx.uniforms.get('uPx').value=Math.max(1,DPR*.8)}
 addEventListener('resize',resize);resize();
 
 renderer.shadowMap.needsUpdate=true;
 prog('Ready',1);setTimeout(()=>$('load').style.opacity=0,100);setTimeout(()=>$('load').remove(),1000);
 const clock=new T.Clock();let frames=0;
-window.__v4={tris,meshes:meshes.length,instances:Object.values(BATCH).reduce((a,b)=>a+b.length,0),frames:()=>frames,cam,goal,VIEWS,set:v=>{Object.assign(cam,v);Object.assign(goal,v)},brk:()=>Object.entries(BATCH).map(([k,v])=>{const g=geo(k);return [k,v.length,Math.round(v.length*(g.index?g.index.count:g.attributes.position.count)/3000)]}).sort((a,b)=>b[2]-a[2])};
+window.__v4={tris,meshes:meshes.length,instances:Object.values(BATCH).reduce((a,b)=>a+b.length,0),frames:()=>frames,cam,goal,VIEWS,flying:()=>!!fly||Math.abs(shift-shiftGoal)>1,open:id=>openPlace(id),close:()=>closePanel(),set:v=>{fly=null;Object.assign(cam,v);Object.assign(goal,v)},bench:(n,mode)=>{applyCam();cull();const C0c=composer;if(mode==='raw')composer=null;const gl=renderer.getContext(),px=new Uint8Array(4);renderer.info.autoReset=false;const t0=performance.now();for(let i=0;i<n;i++){renderer.info.reset();if(composer)composer.render(.016);else renderer.render(scene,camera);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)}renderer.info.autoReset=true;composer=C0c;return {ms:Math.round((performance.now()-t0)/n),calls:renderer.info.render.calls,tri:renderer.info.render.triangles}},big:()=>scene.children.filter(o=>o.isMesh&&!o.isInstancedMesh).map(o=>[o.name||o.material.type,Math.round((o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count)/3)]),brk:()=>Object.entries(BATCH).map(([k,v])=>{const g=geo(k);return [k,v.length,Math.round(v.length*(g.index?g.index.count:g.attributes.position.count)/3000)]}).sort((a,b)=>b[2]-a[2])};
+/* keep it fluid: resolution follows the device's real speed; small far objects are skipped */
+const FIXED=location.search.includes('fixed'),DPRMAX=DPR,DPRMIN=LOW?.6:.75,SMALL=meshes.filter(m=>m.userData.item<30);let ft=16,ftN=0,lastRes=0;
+function setDPR(v){DPR=v;renderer.setPixelRatio(v);resize()}
+const CV=new V3();
+function cull(){const f=innerHeight*DPR/(2*Math.tan(camera.fov*Math.PI/360));
+ for(const m of SMALL){const bs=m.boundingSphere;CV.copy(bs.center);const d=Math.max(1,camera.position.distanceTo(CV)-bs.radius);m.visible=m.userData.item/d*f>2.2}}
 function loop(){
- const dt=Math.min(clock.getDelta(),.05);U.uTime.value+=dt;
- const k=1-Math.exp(-dt*6);for(const key of ['tx','ty','tz','yaw','pitch','dist'])cam[key]+=(goal[key]-cam[key])*k;
- applyCam();
+ const raw=clock.getDelta(),dt=Math.min(raw,.05);
+ ft+=(raw*1000-ft)*.08;ftN++;
+ if(!FIXED&&ftN>40&&performance.now()-lastRes>1200){
+  if(ft>22&&DPR>DPRMIN){setDPR(Math.max(DPRMIN,DPR*.85));lastRes=performance.now();ftN=0}
+  else if(ft<14&&DPR<DPRMAX){setDPR(Math.min(DPRMAX,DPR*1.08));lastRes=performance.now();ftN=0}}
+ if(frames%5===0)cull();U.uTime.value+=dt;
+ stepFly(dt);inertia(dt);
+ const k=1-Math.exp(-dt*(fly?16:9));for(const key of ['tx','ty','tz','yaw','pitch','dist'])cam[key]+=(goal[key]-cam[key])*k;
+ applyCam();stepShift(dt);placeLabels();
  if(composer)composer.render(dt);else renderer.render(scene,camera);
  frames++;requestAnimationFrame(loop);
 }
