@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Second Brain v4 — MOODI district prototype</title>
+<meta name="claude:search" content="A real-time 3D city at sunset: a dense downtown of glass and brick towers around a tall art deco tower with a gold crown, on a peninsula between a bay and a river, with hills beyond. You turn, zoom and fly around it, or jump between preset viewpoints. Painted coral sky, golden windows, mauve shadows. A prototype district for a 3D second-brain city.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#e9a088;font-family:'Readex Pro',system-ui,sans-serif;color:#f1f5ee}
+canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#d98a80,#f2c08e);transition:opacity .8s}
+#load b{font-weight:500;font-size:15px;letter-spacing:.02em;color:#14271b}
+#load i{display:block;height:3px;margin-top:10px;background:#14271b;width:0;transition:width .3s}
+#hud{position:fixed;left:16px;bottom:16px;padding:10px 14px;border-radius:14px;background:rgba(20,39,27,.82);backdrop-filter:blur(8px);font-size:13px;line-height:1.45;max-width:min(420px,calc(100vw - 32px))}
+#hud strong{color:#e8a367;font-weight:600}
+#views{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+#views button{font:inherit;font-size:12px;border:0;border-radius:999px;padding:6px 11px;background:#1b3425;color:#f1f5ee;cursor:pointer}
+#views button:hover,#views button:focus-visible{background:#4fae78;color:#14271b;outline:none}
+</style>
+</head>
+<body>
+<canvas id="world" tabindex="0" aria-label="3D view of the MOODI district. Drag to turn, scroll or pinch to zoom, right-drag or two fingers to move."></canvas>
+<div id="load"><div><b id="lt">Loading the city…</b><i id="lb"></i></div></div>
+<div id="hud"><strong>MOODI</strong> · prototype of the central district. <span id="how">Drag to turn, scroll to zoom, right-drag to move.</span>
+<small style="display:block;opacity:.7;margin-top:4px">3D models: Kenney city kits (CC0).</small>
+<div id="views"><button data-v="0">Golden view</button><button data-v="1">Tower</button><button data-v="2">Street level</button><button data-v="3">From the bay</button></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/postprocessing@6.36.0/build/postprocessing.min.js"></script>
+<script>if(matchMedia("(pointer:coarse)").matches)document.getElementById("how").textContent="One finger to turn, pinch to zoom, two fingers to move."</script>
+<script src="proto.js"></script>
+</body>
+</html>
