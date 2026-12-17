@@ -16,16 +16,16 @@ canvas{display:block;width:100%;height:100%;touch-action:none;outline:none}
 #hud{position:fixed;left:16px;bottom:16px;padding:10px 14px;border-radius:14px;background:rgba(20,39,27,.82);backdrop-filter:blur(8px);font-size:13px;line-height:1.45;max-width:min(420px,calc(100vw - 32px))}
 #hud strong{color:#e8a367;font-weight:600}
 #views{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
-#views button{font:inherit;font-size:12px;border:0;border-radius:999px;padding:6px 11px;background:#1b3425;color:#f1f5ee;cursor:pointer}
-#views button:hover,#views button:focus-visible{background:#4fae78;color:#14271b;outline:none}
+#views2{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}#views button,#views2 button{font:inherit;font-size:12px;border:0;border-radius:999px;padding:6px 11px;background:#1b3425;color:#f1f5ee;cursor:pointer}
+#views button:hover,#views button:focus-visible,#views2 button:hover,#views2 button:focus-visible{background:#4fae78;color:#14271b;outline:none}
 </style>
 </head>
 <body>
 <canvas id="world" tabindex="0" aria-label="3D view of the MOODI district. Drag to turn, scroll or pinch to zoom, right-drag or two fingers to move."></canvas>
 <div id="load"><div><b id="lt">Loading the city…</b><i id="lb"></i></div></div>
-<div id="hud"><strong>MOODI</strong> · prototype of the central district. <span id="how">Drag to turn, scroll to zoom, right-drag to move.</span>
+<div id="hud"><strong>MOODI</strong> · prototype of the city: the central district and its seven arrondissements. <span id="how">Drag to turn, scroll to zoom, right-drag to move.</span>
 <small style="display:block;opacity:.7;margin-top:4px">3D models: Kenney city kits (CC0).</small>
-<div id="views"><button data-v="0">Golden view</button><button data-v="1">Tower</button><button data-v="2">Street level</button><button data-v="3">From the bay</button></div></div>
+<div id="views"><button data-v="0">Golden view</button><button data-v="1">Tower</button><button data-v="2">Street level</button><button data-v="3">From the bay</button><button data-v="4">All seven</button></div><div id="views2"><button data-v="5">Forge</button><button data-v="6">Hearth</button><button data-v="7">Atelier</button><button data-v="8">Roots</button><button data-v="9">Clock</button><button data-v="10">Library</button><button data-v="11">Temple</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/postprocessing@6.36.0/build/postprocessing.min.js"></script>
 <script>if(matchMedia("(pointer:coarse)").matches)document.getElementById("how").textContent="One finger to turn, pinch to zoom, two fingers to move."</script>
